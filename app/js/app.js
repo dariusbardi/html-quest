@@ -340,6 +340,51 @@
     if (/^[a-z]:\\|^file:/i.test(s)) return 'Pfade wie <b>C:\\…</b> funktionieren nur auf deinem PC. Lade das Bild lieber über <b>„Bilder“</b> hoch.';
     return 'Das Bild <b>' + escapeHtml(s) + '</b> wurde nicht gefunden. Prüfe Ordner und Dateinamen.';
   }
+  // ---------- Tippfehler in Tags (<titel> statt <title>) ----------
+  // Der Browser kennt jeden echten HTML-Tag. Alles andere wird zu einem "unbekannten Element" –
+  // daran erkennen wir Tippfehler und deutsche Wörter.
+  const KNOWN_TAGS = ('html head title body h1 h2 h3 h4 h5 h6 p a img ul ol li dl dt dd table tr td th thead tbody tfoot caption ' +
+    'form input label button select option textarea div span header footer nav main section article aside figure figcaption ' +
+    'strong em b i u s br hr blockquote q code pre mark small sub sup del ins audio video source iframe style script link meta ' +
+    'abbr address time details summary fieldset legend progress meter picture canvas kbd cite').split(' ');
+  const GERMAN_TAGS = {
+    titel: 'title', ueberschrift: 'h1', 'überschrift': 'h1', absatz: 'p', bild: 'img', bilder: 'img', foto: 'img', liste: 'ul',
+    aufzaehlung: 'ul', 'aufzählung': 'ul', punkt: 'li', listenpunkt: 'li', eintrag: 'li', tabelle: 'table', zeile: 'tr', zelle: 'td',
+    spalte: 'td', knopf: 'button', schaltflaeche: 'button', 'schaltfläche': 'button', verweis: 'a', fett: 'strong', kursiv: 'em',
+    unterstrichen: 'u', kopf: 'head', koerper: 'body', 'körper': 'body', inhalt: 'body', zitat: 'blockquote', formular: 'form',
+    eingabe: 'input', feld: 'input', auswahl: 'select', bereich: 'div', kasten: 'div', box: 'div', kopfzeile: 'header',
+    fusszeile: 'footer', 'fußzeile': 'footer', navigation: 'nav', menue: 'nav', 'menü': 'nav', hauptteil: 'main', abschnitt: 'section',
+    umbruch: 'br', zeilenumbruch: 'br', linie: 'hr', strich: 'hr', video: 'video', ton: 'audio', musik: 'audio', farbe: 'span',
+    schrift: 'span', text: 'p', paragraph: 'p', paragraf: 'p', titel1: 'h1', ueberschrift1: 'h1', unterueberschrift: 'h2', heading: 'h1', header1: 'h1', image: 'img', picture: 'picture', list: 'ul', bold: 'strong'
+  };
+  function editDistance(a, b) {
+    const d = []; for (let i = 0; i <= a.length; i++) { d[i] = [i]; }
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+        i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] ? d[i - 2][j - 2] + 1 : Infinity);
+    return d[a.length][b.length];
+  }
+  function suggestTag(t) {
+    if (GERMAN_TAGS[t]) return GERMAN_TAGS[t];
+    let best = null, bd = 99;
+    KNOWN_TAGS.forEach(function (k) { const dd = editDistance(t, k); if (dd < bd) { bd = dd; best = k; } });
+    return bd <= (t.length > 4 ? 2 : 1) ? best : null;
+  }
+  function unknownTags(frame, doc) {
+    const W = frame.contentWindow; if (!W || !W.HTMLUnknownElement) return [];
+    const seen = {};
+    Array.prototype.forEach.call(doc.querySelectorAll('*'), function (el) {
+      if (el instanceof W.HTMLUnknownElement) seen[el.localName] = 1;
+    });
+    return Object.keys(seen).map(function (t) { return { tag: t, fix: suggestTag(t) }; });
+  }
+  function tagProblem(u) {
+    const t = '<b>&lt;' + escapeHtml(u.tag) + '&gt;</b>';
+    if (u.fix) return 'Tippfehler? ' + t + ' gibt es in HTML nicht – meinst du <b>&lt;' + u.fix + '&gt;</b>?' + (GERMAN_TAGS[u.tag] ? ' HTML-Tags sind englische Wörter.' : '') + (/^(img|br|hr|input|meta|link|source)$/.test(u.fix) ? '' : ' Das End-Tag muss genauso heißen: <b>&lt;/' + u.fix + '&gt;</b>.');
+    return t + ' ist kein HTML-Tag. Schau unter <b>„Befehle“</b> nach, wie der richtige heißt.';
+  }
+
   function reportBrokenImages(frame, doc) {
     const pane = frame.closest('.pane'); if (!pane) return;
     let warn = pane.querySelector('.img-warn');
@@ -348,13 +393,18 @@
       if (!actions) return;
       warn = document.createElement('button'); warn.type = 'button'; warn.className = 'img-warn'; warn.hidden = true;
       actions.insertBefore(warn, actions.firstChild);
-      warn.onclick = function () { (warn._msgs || []).slice(0, 2).forEach(function (m) { toastHtml(m, 'bad', 7000); }); };
+      warn.onclick = function () { (warn._msgs || []).slice(0, 3).forEach(function (m) { toastHtml(m, 'bad', 8000); }); };
     }
     const broken = Array.prototype.filter.call(doc.images, function (im) { return im.complete && im.naturalWidth === 0; });
-    if (!broken.length) { warn.hidden = true; return; }
-    const msgs = []; broken.forEach(function (im) { const m = imageProblem(im.getAttribute('src')); if (msgs.indexOf(m) < 0) msgs.push(m); });
+    const tags = unknownTags(frame, doc);
+    frame._tagHints = tags.map(tagProblem);
+    if (!broken.length && !tags.length) { warn.hidden = true; return; }
+    const msgs = frame._tagHints.slice(); broken.forEach(function (im) { const m = imageProblem(im.getAttribute('src')); if (msgs.indexOf(m) < 0) msgs.push(m); });
     warn._msgs = msgs;
-    warn.innerHTML = ic('alert') + '<span>' + (broken.length === 1 ? '1 Bild lädt nicht' : broken.length + ' Bilder laden nicht') + '</span>';
+    const label = tags.length && !broken.length ? 'Tippfehler: &lt;' + escapeHtml(tags[0].tag) + '&gt;' + (tags.length > 1 ? ' +' + (tags.length - 1) : '')
+      : broken.length && !tags.length ? (broken.length === 1 ? '1 Bild lädt nicht' : broken.length + ' Bilder laden nicht')
+      : (broken.length + tags.length) + ' Probleme';
+    warn.innerHTML = ic('alert') + '<span>' + label + '</span>';
     warn.title = 'Klicken für Hilfe';
     warn.hidden = false;
   }
@@ -524,6 +574,7 @@
       toast(ALMOST[Math.floor(Math.random() * ALMOST.length)] + ' ' + ok + ' von ' + res.results.length + ' Punkten erfüllt.' + (isPhone() ? ' Details unter „Aufgabe“.' : ''), 'bad', isPhone() ? 3500 : 0);
       if (isPhone() && $('#view-level').dataset.mtab !== 'task') $('#mtabDot').hidden = false;
       const firstBad = $('#lvChecks li.bad'); if (firstBad) firstBad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const th = $('#levelPreview')._tagHints || []; if (th.length) setTimeout(function () { toastHtml(th[0], 'bad', 9000); }, 350);
     }
   }
 

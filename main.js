@@ -46,7 +46,22 @@ function createWindow() {
     }
   });
   // Windows: kein Menü. Mac: kleines Standard-Menü, sonst gehen ⌘C/⌘V/⌘Q nicht.
-  Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]) : null);
+  Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([
+    { label: 'HTML-Quest', submenu: [
+      { role: 'about', label: 'Über HTML-Quest' }, { type: 'separator' },
+      { role: 'services', label: 'Dienste' }, { type: 'separator' },
+      { role: 'hide', label: 'HTML-Quest ausblenden' }, { role: 'hideOthers', label: 'Andere ausblenden' }, { role: 'unhide', label: 'Alle einblenden' },
+      { type: 'separator' }, { role: 'quit', label: 'HTML-Quest beenden' }] },
+    { label: 'Bearbeiten', submenu: [
+      { role: 'undo', label: 'Widerrufen' }, { role: 'redo', label: 'Wiederholen' }, { type: 'separator' },
+      { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einsetzen' },
+      { role: 'selectAll', label: 'Alles auswählen' }] },
+    { label: 'Darstellung', submenu: [
+      { role: 'resetZoom', label: 'Originalgröße' }, { role: 'zoomIn', label: 'Vergrößern' }, { role: 'zoomOut', label: 'Verkleinern' },
+      { type: 'separator' }, { role: 'togglefullscreen', label: 'Vollbild' }] },
+    { label: 'Fenster', submenu: [
+      { role: 'minimize', label: 'Im Dock ablegen' }, { role: 'zoom', label: 'Zoomen' }, { type: 'separator' }, { role: 'front', label: 'Alle nach vorne bringen' }] }
+  ]) : null);
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.once('ready-to-show', () => win.show());
   // Start hat geklappt -> dieses Update gilt als gut (siehe boot.js)

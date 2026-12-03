@@ -1208,3 +1208,8 @@ html:not(.desktop) .resize-grip, html.maximized .resize-grip { display: none; }
 html.mac .win-controls { display: none; }
 html.mac .titlebar { padding-left: 88px; }
 html.mac .hub-logo { margin-top: 0; }
+@media (max-width: 1480px) {
+  #levelSave .btn-lbl { display: none; }
+  #levelSave { gap: 0; width: 32px; padding: 0; justify-content: center; }
+  #resetBtn { font-size: 0; gap: 0; width: 32px; padding: 0; justify-content: center; border-color: var(--rule-2); }
+}
