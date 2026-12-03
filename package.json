@@ -1,0 +1,44 @@
+{
+  "name": "html-quest",
+  "productName": "HTML-Quest",
+  "version": "1.0.0",
+  "description": "HTML lernen von Level 1 bis 100",
+  "main": "main.js",
+  "author": "HTML-Quest",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable zip --x64"
+  },
+  "build": {
+    "appId": "de.schule.htmlquest",
+    "productName": "HTML-Quest",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        "portable",
+        "zip"
+      ],
+      "signAndEditExecutable": false,
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "HTML-Quest-Portable.exe"
+    },
+    "afterPack": "build/afterPack.js"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "resedit": "^3.1.1",
+    "codemirror": "^5.65.21"
+  }
+}

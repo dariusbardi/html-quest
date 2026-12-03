@@ -1,0 +1,43 @@
+HTML-QUEST – HTML lernen von Level 1 bis 100
+============================================
+
+STARTEN
+  1. Die ZIP-Datei komplett entpacken (Rechtsklick -> "Alle extrahieren ...").
+     Wichtig: Nicht direkt aus der ZIP starten!
+  2. Im entpackten Ordner "HTML-Quest" doppelt auf  HTML-Quest.exe  klicken.
+  Keine Installation, keine Admin-Rechte nötig. Läuft auch vom USB-Stick.
+
+  Falls Windows "Der Computer wurde durch Windows geschützt" meldet:
+  auf "Weitere Informationen" und dann auf "Trotzdem ausführen" klicken.
+  (Die Meldung kommt nur, weil das Programm nicht kostenpflichtig signiert ist.)
+
+WAS DRIN IST
+  - Lernpfad: 100 Level in 10 Welten – vom ersten Tag bis zur eigenen Website.
+  - Level: links Erklärung und Aufgabe, in der Mitte der Code, rechts die fertige Website.
+    "Prüfen" (Strg+Enter) kontrolliert die Lösung automatisch.
+  - Befehle (F1): Spickzettel mit allen wichtigen HTML-Befehlen zum Kopieren.
+  - Bilder: mitgelieferte Bilder und GIFs, eigene Bilder hochladen
+    (oder ein Bild kopieren und im Code-Editor Strg+V drücken),
+    Bilder aus dem Internet per Rechtsklick -> "Bildadresse kopieren".
+  - Spielwiese: frei ausprobieren.
+  - Speichern (Spielwiese und in jedem Level, Strg+S):
+      * Als HTML-Datei: eine einzige .html, Bilder aus der App sind eingebaut.
+        Per Doppelklick im Browser öffnen, per Mail/Teams abgeben.
+      * Als Projekt-Ordner (.zip): index.html + Ordner bilder/ und meine-bilder/,
+        aufgebaut wie eine echte Website. Mit "Öffnen" wieder in die App laden.
+    Bilder aus dem Internet (Bildadresse) brauchen beim Anschauen Internet.
+  - Erfolge: XP, Sterne, Ränge und Abzeichen.
+
+FÜR LEHRKRÄFTE
+  - Erfolge -> Einstellungen -> "Alle Level freischalten": Level in beliebiger Reihenfolge.
+  - Erfolge -> Einstellungen -> Schriftgröße: größer für den Beamer.
+  - Erfolge -> Einstellungen -> "Spielstand sichern": Fortschritt als Datei speichern
+    (z. B. auf USB-Stick), falls die Schul-PCs nach dem Abmelden zurückgesetzt werden.
+  - Der Fortschritt wird pro Windows-Benutzer gespeichert
+    (%APPDATA%\HTML-Quest). Es wird nichts ins Internet gesendet.
+  - Internet wird nur gebraucht, wenn Schüler Bilder/Videos aus dem Internet einbinden.
+
+TASTENKÜRZEL
+  Strg+Enter  Prüfen          F1          Befehle
+  Strg+/      Kommentar        Strg+Z      Rückgängig
+  Strg+S      Speichern

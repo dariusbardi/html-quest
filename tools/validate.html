@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Validator</title></head>
+<body>
+<!-- Base so that bilder/... resolves like in the real app -->
+<script src="../app/js/checker.js"></script>
+<script>
+(async function () {
+  const params = new URLSearchParams(location.search);
+  const files = (params.get('files') || '').split(',').filter(Boolean);
+  for (const f of files) {
+    await new Promise((res) => { const s = document.createElement('script'); s.src = '../app/levels/' + f; s.onload = res; s.onerror = () => { window.__loadError = (window.__loadError||[]).concat(f); res(); }; document.body.appendChild(s); });
+  }
+  const out = { loadErrors: window.__loadError || [], levels: [] };
+  const L = window.LEVELS || [];
+  const TYPES = ['lernen', 'fehler', 'verbessern', 'projekt'];
+  for (const lv of L) {
+    const r = { id: lv.id, title: lv.title, problems: [] };
+    for (const k of ['id','world','type','title','intro','task','solution','hints','checks','xp']) if (lv[k] === undefined) r.problems.push('missing field ' + k);
+    if (typeof lv.starter !== 'string') r.problems.push('starter must be string');
+    if (!TYPES.includes(lv.type)) r.problems.push('bad type ' + lv.type);
+    if (!Array.isArray(lv.checks) || !lv.checks.length) r.problems.push('no checks');
+    if (!Array.isArray(lv.hints) || !lv.hints.length) r.problems.push('no hints');
+    if (r.problems.length) { out.levels.push(r); continue; }
+    const sol = await QuestChecker.run(lv, lv.solution);
+    sol.results.forEach((x) => { if (!x.ok) r.problems.push('SOLUTION fails check: "' + x.label + '"' + (x.error ? ' (error: ' + x.error + ')' : '')); });
+    for (const [i, alt] of (lv.alternatives || []).entries()) {
+      const ar = await QuestChecker.run(lv, alt);
+      ar.results.forEach((x) => { if (!x.ok) r.problems.push('ALTERNATIVE #' + (i + 1) + ' fails check: "' + x.label + '"'); });
+    }
+    for (const [i, wr] of (lv.wrong || []).entries()) {
+      const wres = await QuestChecker.run(lv, wr);
+      if (wres.passed) r.problems.push('WRONG #' + (i + 1) + ' passes all checks (should fail)');
+    }
+    const st = await QuestChecker.run(lv, lv.starter);
+    if (st.passed) r.problems.push('STARTER already passes all checks (task would be trivially solved)');
+    st.results.forEach((x) => { if (x.error) r.problems.push('check throws on starter: "' + x.label + '" (' + x.error + ')'); });
+    out.levels.push(r);
+  }
+  window.__result = out;
+})();
+</script>
+</body></html>

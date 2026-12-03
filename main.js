@@ -1,0 +1,96 @@
+// HTML-Quest – Electron-Hauptprozess (Fenster ohne Rahmen, mit runden Ecken)
+const { app, BrowserWindow, ipcMain, screen, shell, Menu } = require('electron');
+const path = require('path');
+const os = require('os');
+
+// Windows 11 rundet rahmenlose Fenster selbst (inkl. Einrasten & Schatten).
+// Unter Windows 10 nutzen wir ein transparentes Fenster und runden per CSS.
+function isWin11() {
+  if (process.platform !== 'win32') return false;
+  const build = parseInt((os.release().split('.')[2] || '0'), 10);
+  return build >= 22000;
+}
+const NATIVE = process.env.HQ_TRANSPARENT ? false : (isWin11() || process.platform !== 'win32');
+
+let win = null;
+let fakeMax = false, normalBounds = null, resizeTimer = null;
+
+if (!app.requestSingleInstanceLock()) { app.quit(); }
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+
+function createWindow() {
+  const wa = screen.getPrimaryDisplay().workAreaSize;
+  const width = Math.min(1440, Math.round(wa.width * 0.92));
+  const height = Math.min(900, Math.round(wa.height * 0.92));
+  win = new BrowserWindow({
+    width, height, minWidth: 1000, minHeight: 640,
+    frame: false,
+    transparent: !NATIVE,
+    resizable: NATIVE,
+    backgroundColor: NATIVE ? '#0f1020' : '#00000000',
+    hasShadow: true,
+    roundedCorners: true,
+    show: false,
+    title: 'HTML-Quest',
+    icon: path.join(__dirname, 'app', 'icon.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false
+    }
+  });
+  Menu.setApplicationMenu(null);
+  win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  win.once('ready-to-show', () => win.show());
+
+  // Links aus der Vorschau im normalen Browser öffnen
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^(https?:|mailto:)/i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file://')) { e.preventDefault(); if (/^(https?:|mailto:)/i.test(url)) shell.openExternal(url); }
+  });
+
+  const sendMax = () => { if (win) win.webContents.send('win:maximized', NATIVE ? win.isMaximized() : fakeMax); };
+  win.on('maximize', sendMax);
+  win.on('unmaximize', sendMax);
+}
+
+function toggleMax() {
+  if (!win) return;
+  if (NATIVE) { win.isMaximized() ? win.unmaximize() : win.maximize(); return; }
+  // Transparente Fenster: eigenes Maximieren auf die Arbeitsfläche
+  if (fakeMax) {
+    if (normalBounds) win.setBounds(normalBounds);
+    fakeMax = false;
+  } else {
+    normalBounds = win.getBounds();
+    const d = screen.getDisplayMatching(normalBounds);
+    win.setBounds(d.workArea);
+    fakeMax = true;
+  }
+  win.webContents.send('win:maximized', fakeMax);
+}
+
+ipcMain.on('win:info', (e) => { e.returnValue = { nativeFrame: NATIVE }; });
+ipcMain.on('win:min', () => win && win.minimize());
+ipcMain.on('win:toggleMax', toggleMax);
+ipcMain.on('win:close', () => win && win.close());
+ipcMain.on('open-external', (e, url) => { if (/^(https?:|mailto:)/i.test(String(url))) shell.openExternal(url); });
+ipcMain.on('win:resizeStart', () => {
+  if (!win || NATIVE || fakeMax) return;
+  clearInterval(resizeTimer);
+  const start = screen.getCursorScreenPoint();
+  const b = win.getBounds();
+  resizeTimer = setInterval(() => {
+    if (!win) return clearInterval(resizeTimer);
+    const p = screen.getCursorScreenPoint();
+    win.setBounds({ x: b.x, y: b.y, width: Math.max(1000, b.width + p.x - start.x), height: Math.max(640, b.height + p.y - start.y) });
+  }, 16);
+});
+ipcMain.on('win:resizeStop', () => { clearInterval(resizeTimer); resizeTimer = null; });
+
+app.whenReady().then(createWindow);
+app.on('window-all-closed', () => app.quit());

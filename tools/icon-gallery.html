@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>HTML-Quest – Icon-Galerie</title>
+<style>
+  body { margin: 0; padding: 28px 32px 60px; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; background: #f2f3ee; color: #1b1d26; }
+  body.dark { background: #1c2421; color: #eceee8; }
+  header { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
+  h1 { margin: 0; font-size: 22px; }
+  .logos { display: flex; align-items: center; gap: 24px; margin: 0 0 26px; flex-wrap: wrap; }
+  .logos img { display: block; }
+  .tiny { display: flex; gap: 10px; align-items: end; }
+  label { display: inline-flex; gap: 6px; align-items: center; }
+  h2 { font-size: 15px; margin: 26px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px 10px; border: 1px solid rgba(127,127,127,.25); border-radius: 8px; background: rgba(255,255,255,.6); }
+  body.dark .cell { background: rgba(255,255,255,.03); }
+  .cell svg { width: var(--s, 24px); height: var(--s, 24px); display: block; }
+  .cell code { font: 11.5px Consolas, monospace; text-align: center; word-break: break-all; }
+  .missing { color: #c3302a; font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Icon-Galerie</h1>
+  <label><input type="checkbox" id="dark"> Dunkel</label>
+  <label>Größe <select id="size"><option>16</option><option>20</option><option selected>24</option><option>32</option><option>48</option></select> px</label>
+  <span id="count"></span>
+</header>
+<div class="logos">
+  <img id="logo" src="../app/img/logo.svg" alt="Logo" height="40">
+  <img src="../app/img/app-icon.svg" alt="App-Icon" width="96" height="96">
+  <div class="tiny">
+    <img src="../app/img/app-icon.svg" alt="" width="48" height="48">
+    <img src="../app/img/app-icon.svg" alt="" width="32" height="32">
+    <img src="../app/img/app-icon.svg" alt="" width="24" height="24">
+    <img src="../app/img/app-icon.svg" alt="" width="16" height="16">
+  </div>
+</div>
+<div id="out"></div>
+<script src="../app/js/icons.js"></script>
+<script>
+  const REQUIRED = {
+    'Navigation / Fenster': 'map code play book trophy image sun moon minimize maximize restore close',
+    'Allgemein': 'lock star star-filled check alert info bulb key reset chevron-left chevron-right copy eye plus upload trash download folder search save link globe send rank-up flag party crown target funfact user drag',
+    'Level-Typen': 'lernen fehler verbessern projekt',
+    'Welten': 'world-1 world-2 world-3 world-4 world-5 world-6 world-7 world-8 world-9 world-10',
+    'Spickzettel-Kategorien': 'cat-grundgeruest cat-text cat-listen cat-links cat-bilder cat-tabellen cat-formulare cat-struktur cat-css cat-medien',
+    'Abzeichen': 'badge-first badge-ten badge-quarter badge-half badge-all badge-stars10 badge-stars50 badge-bugs badge-fixer badge-boss badge-boss5 badge-css badge-play badge-ref badge-img'
+  };
+  const out = document.getElementById('out');
+  const seen = new Set();
+  let missing = 0;
+  function cell(n) {
+    const svg = window.ICONS[n];
+    if (!svg) missing++;
+    return '<div class="cell">' + (svg || '<span class="missing">fehlt</span>') + '<code>' + n + '</code></div>';
+  }
+  Object.entries(REQUIRED).forEach(([title, names]) => {
+    const list = names.split(' ');
+    list.forEach(n => seen.add(n));
+    out.insertAdjacentHTML('beforeend', '<h2>' + title + '</h2><div class="grid">' + list.map(cell).join('') + '</div>');
+  });
+  const extra = Object.keys(window.ICONS).filter(n => !seen.has(n)).sort();
+  out.insertAdjacentHTML('beforeend', '<h2>Zusätzlich</h2><div class="grid">' + extra.map(cell).join('') + '</div>');
+  document.getElementById('count').textContent = Object.keys(window.ICONS).length + ' Icons · ' + (missing ? missing + ' fehlen!' : 'Vertrag vollständig');
+  document.getElementById('dark').onchange = e => {
+    document.body.classList.toggle('dark', e.target.checked);
+    document.getElementById('logo').src = e.target.checked ? '../app/img/logo-dark.svg' : '../app/img/logo.svg';
+  };
+  document.getElementById('size').onchange = e => document.body.style.setProperty('--s', e.target.value + 'px');
+</script>
+</body>
+</html>
