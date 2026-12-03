@@ -1,7 +1,8 @@
 // HTML-Quest – Electron-Hauptprozess (Fenster ohne Rahmen, mit runden Ecken)
-const { app, BrowserWindow, ipcMain, screen, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, shell, Menu, dialog } = require('electron');
 const path = require('path');
 const os = require('os');
+const fsx = require('./fsbridge');
 
 // Windows 11 rundet rahmenlose Fenster selbst (inkl. Einrasten & Schatten).
 // Unter Windows 10 nutzen wir ein transparentes Fenster und runden per CSS.
@@ -92,5 +93,5 @@ ipcMain.on('win:resizeStart', () => {
 });
 ipcMain.on('win:resizeStop', () => { clearInterval(resizeTimer); resizeTimer = null; });
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => { fsx.register(ipcMain, { app, dialog, shell, getWin: () => win }); createWindow(); });
 app.on('window-all-closed', () => app.quit());

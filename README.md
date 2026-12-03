@@ -21,8 +21,8 @@ HTML lernen von **Level 1 bis 100**, als fertiges Windows-Programm ohne Installa
 | 🐞 **Level-Typen** | 📘 Lernen · 🐞 Fehler finden · 🛠️ Verbessern · 👑 Boss-Projekt (jedes 10. Level) |
 | 📖 **Befehle** | Spickzettel mit über 70 HTML/CSS-Befehlen: Kopieren, Vorschau, direkt einfügen (auch per **F1** im Level) |
 | 🖼️ **Bilder** | Mitgelieferte Bilder & GIFs, eigene Bilder hochladen (oder Strg+V), Bilder aus dem Internet per „Bildadresse kopieren“ |
-| 🧪 **Spielwiese** | Freier Editor mit Vorlagen |
-| 💾 **Speichern** | Als eine `.html` (Bilder eingebaut) oder als Projekt-`.zip` (index.html + bilder/ + meine-bilder/), in Spielwiese und Level; ZIP lässt sich wieder öffnen |
+| 📁 **Projekte** | Startbildschirm: neues/altes Projekt. Jedes Projekt ist ein echter Ordner (`Dokumente\HTML-Quest\Projekte\…`) mit index.html, Bildern, weiteren Seiten und style.css; speichert automatisch. Web-Version: echter Ordner (Chrome/Edge) oder Browser-Speicher |
+| 💾 **Exportieren** | Als eine `.html` (Bilder eingebaut) oder als `.zip`; Projekte lassen sich als Ordner oder ZIP importieren. Spielstand zusätzlich in `HTML-Quest/spielstand.json` |
 | 🏆 **Erfolge** | XP, Sterne (3 ohne Tipps), 11 Ränge, 14 Abzeichen, Spielstand auf USB sichern |
 
 Tastenkürzel: **Strg+Enter** = Prüfen · **F1** = Befehle · **Strg+/** = Kommentar · **Strg+S** = Speichern

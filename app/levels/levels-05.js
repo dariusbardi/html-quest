@@ -273,9 +273,9 @@ window.LEVELS = (window.LEVELS || []).concat([
     type: 'lernen',
     xp: 15,
     title: 'Eigene Bilder hochladen',
-    intro: `Du willst dein eigenes Foto oder GIF zeigen? Kein Problem:<ul><li>Klick unten links auf den Knopf <b>„Bilder“</b>.</li><li>Wähle <b>„Eigenes Bild hochladen“</b> und such die Datei auf deinem Computer aus. Du kannst sie auch in den Editor ziehen oder mit <b>Strg+V</b> einfügen.</li><li>Danach liegt dein Bild im Ordner <code>meine-bilder</code>, z. B. <code>meine-bilder/urlaub.jpg</code>.</li></ul>Tipp: Am besten Dateinamen ohne Leerzeichen und ohne ä, ö, ü. Und lade keine Fotos von anderen Personen hoch, ohne sie vorher zu fragen.`,
-    example: `<img src="meine-bilder/urlaub.jpg" alt="Ich am Strand">`,
-    task: `Lade ein eigenes Bild hoch und füge es unter der Überschrift ein (<code>src="meine-bilder/DATEINAME"</code>). Gib ihm einen <code>alt</code>-Text. Schreib darunter einen <code>&lt;p&gt;</code>-Absatz, was auf dem Bild zu sehen ist (mindestens drei Wörter).<br>Du hast gerade kein eigenes Bild? Dann nimm ein mitgeliefertes, z. B. <code>bilder/hund.svg</code>.`,
+    intro: `Du willst dein eigenes Foto oder GIF zeigen? Kein Problem:<ul><li>Klick unten links auf den Knopf <b>„Bilder“</b>.</li><li>Wähle <b>„Eigenes Bild hochladen“</b> und such die Datei auf deinem Computer aus. Du kannst sie auch in den Editor ziehen oder mit <b>Strg+V</b> einfügen.</li><li>Danach schreibst du – genau wie bei einer echten Website – einfach den <b>Dateinamen</b> in <code>src</code>, z. B. <code>urlaub.jpg</code>.</li></ul>Bei einer echten Website liegt das Bild als Datei direkt neben der <code>index.html</code>. Genau so speichert HTML-Quest dein Projekt auch als ZIP.<br>Tipp: Am besten Dateinamen ohne Leerzeichen und ohne ä, ö, ü – HTML-Quest benennt solche Dateien beim Hochladen automatisch um. Und lade keine Fotos von anderen Personen hoch, ohne sie vorher zu fragen.`,
+    example: `<img src="urlaub.jpg" alt="Ich am Strand">`,
+    task: `Lade ein eigenes Bild hoch und füge es unter der Überschrift ein (<code>src="DATEINAME.jpg"</code> – der Name steht unter „Bilder“). Gib ihm einen <code>alt</code>-Text. Schreib darunter einen <code>&lt;p&gt;</code>-Absatz, was auf dem Bild zu sehen ist (mindestens drei Wörter).<br>Du hast gerade kein eigenes Bild? Dann nimm ein mitgeliefertes, z. B. <code>bilder/hund.svg</code>.`,
     starter: `<!DOCTYPE html>
 <html>
 <head>
@@ -283,7 +283,7 @@ window.LEVELS = (window.LEVELS || []).concat([
 </head>
 <body>
   <h1>Mein Bild</h1>
-  <!-- Dein Bild hier, z. B. <img src="meine-bilder/..." alt="..."> -->
+  <!-- Dein Bild hier, z. B. <img src="dateiname.jpg" alt="..."> -->
 
   <!-- Dein Absatz hier -->
 
@@ -297,7 +297,7 @@ window.LEVELS = (window.LEVELS || []).concat([
 </head>
 <body>
   <h1>Mein Bild</h1>
-  <img src="meine-bilder/urlaub.jpg" alt="Ich am Strand in Italien">
+  <img src="urlaub.jpg" alt="Ich am Strand in Italien">
   <p>Das bin ich im Sommerurlaub am Meer.</p>
 </body>
 </html>
@@ -336,15 +336,15 @@ window.LEVELS = (window.LEVELS || []).concat([
 </head>
 <body>
   <h1>Mein Bild</h1>
-  <img src="meine-bilder/urlaub.jpg">
+  <img src="urlaub.jpg">
   <p>Das bin ich im Sommerurlaub am Meer.</p>
 </body>
 </html>
 `
     ],
     hints: [
-      'Der Knopf „Bilder“ ist unten links. Nach dem Hochladen steht dort der Dateiname – den schreibst du hinter <code>meine-bilder/</code>.',
-      'Fast die Lösung: <code>&lt;img src="meine-bilder/urlaub.jpg" alt="Ich am Strand"&gt;</code> und darunter <code>&lt;p&gt;Das bin ich im Urlaub.&lt;/p&gt;</code>'
+      'Der Knopf „Bilder“ ist unten links. Nach dem Hochladen steht dort der Dateiname, z. B. <code>urlaub.jpg</code> – genau den schreibst du in <code>src</code>.',
+      'Fast die Lösung: <code>&lt;img src="urlaub.jpg" alt="Ich am Strand"&gt;</code> und darunter <code>&lt;p&gt;Das bin ich im Urlaub.&lt;/p&gt;</code>'
     ],
     checks: [
       { label: 'Es gibt ein Bild mit einer Bildadresse in <code>src</code> (mit Dateiname)', test: h => h.$$('img').some(i => { const s = (i.getAttribute('src') || '').trim(); return s.length > 0 && !/\/$/.test(s) && !/\.\.\.$/.test(s); }) },

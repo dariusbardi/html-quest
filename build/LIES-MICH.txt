@@ -11,20 +11,44 @@ STARTEN
   auf "Weitere Informationen" und dann auf "Trotzdem ausführen" klicken.
   (Die Meldung kommt nur, weil das Programm nicht kostenpflichtig signiert ist.)
 
+BEIM START
+  Jedes Mal erscheint der Startbildschirm:
+    - "Neues Projekt": legt einen ECHTEN Ordner an, z. B.
+         Dokumente\HTML-Quest\Projekte\Meine Website\index.html
+    - "Deine Projekte": ein altes Projekt weitermachen
+    - "Weiterlernen": zurück zu den 100 Leveln
+  Alles wird beim Tippen automatisch gespeichert – auch der Code in den Leveln.
+  Dein Spielstand (Level, XP, Abzeichen) liegt zusätzlich als
+  Dokumente\HTML-Quest\spielstand.json – so geht nichts verloren, auch wenn
+  der Schul-PC nach dem Abmelden zurückgesetzt wird.
+  Speicherort ändern (z. B. USB-Stick oder Laufwerk H:): Startbildschirm -> "Ändern".
+
+PROJEKTE
+  - "Ordner öffnen" zeigt den Projektordner im Explorer. Bilder, die du dort
+    hineinkopierst, erscheinen sofort in der App:  <img src="foto.jpg">
+  - Im Bilder-Fenster: "Bild hinzufügen" kopiert ein Bild in den Projektordner.
+  - "Neue Datei": weitere Seiten (ueber-mich.html) oder eine style.css anlegen.
+    Links zwischen den Seiten funktionieren in der Vorschau.
+  - "Exportieren": Kopie als ZIP oder als eine einzige HTML-Datei (zum Abgeben).
+  - Der Projektordner ist eine ganz normale Website: index.html doppelklicken
+    öffnet sie auch ohne HTML-Quest im Browser.
+
 WAS DRIN IST
   - Lernpfad: 100 Level in 10 Welten – vom ersten Tag bis zur eigenen Website.
   - Level: links Erklärung und Aufgabe, in der Mitte der Code, rechts die fertige Website.
     "Prüfen" (Strg+Enter) kontrolliert die Lösung automatisch.
   - Befehle (F1): Spickzettel mit allen wichtigen HTML-Befehlen zum Kopieren.
   - Bilder: mitgelieferte Bilder und GIFs, eigene Bilder hochladen
-    (oder ein Bild kopieren und im Code-Editor Strg+V drücken),
+    (oder ein Bild kopieren und im Code-Editor Strg+V drücken).
+    Danach wie bei einer echten Website einfach:  <img src="foto.jpg">
     Bilder aus dem Internet per Rechtsklick -> "Bildadresse kopieren".
-  - Spielwiese: frei ausprobieren.
-  - Speichern (Spielwiese und in jedem Level, Strg+S):
+  - Projekte: eigene Websites in echten Ordnern (siehe oben).
+  - Exportieren (Projekte und in jedem Level "Speichern", Strg+S):
       * Als HTML-Datei: eine einzige .html, Bilder aus der App sind eingebaut.
         Per Doppelklick im Browser öffnen, per Mail/Teams abgeben.
-      * Als Projekt-Ordner (.zip): index.html + Ordner bilder/ und meine-bilder/,
-        aufgebaut wie eine echte Website. Mit "Öffnen" wieder in die App laden.
+      * Als Projekt-Ordner (.zip): index.html + alle Bilder genau da, wo der Code
+        sie sucht (z. B. foto.jpg direkt daneben) - wie eine echte Website.
+        Mit "Öffnen" wieder in die App laden (auch index.html + Bilder zusammen).
     Bilder aus dem Internet (Bildadresse) brauchen beim Anschauen Internet.
   - Erfolge: XP, Sterne, Ränge und Abzeichen.
 
@@ -33,8 +57,8 @@ FÜR LEHRKRÄFTE
   - Erfolge -> Einstellungen -> Schriftgröße: größer für den Beamer.
   - Erfolge -> Einstellungen -> "Spielstand sichern": Fortschritt als Datei speichern
     (z. B. auf USB-Stick), falls die Schul-PCs nach dem Abmelden zurückgesetzt werden.
-  - Der Fortschritt wird pro Windows-Benutzer gespeichert
-    (%APPDATA%\HTML-Quest). Es wird nichts ins Internet gesendet.
+  - Der Fortschritt wird in Dokumente\HTML-Quest\spielstand.json gespeichert
+    (zusätzlich in %APPDATA%). Es wird nichts ins Internet gesendet.
   - Internet wird nur gebraucht, wenn Schüler Bilder/Videos aus dem Internet einbinden.
 
 TASTENKÜRZEL

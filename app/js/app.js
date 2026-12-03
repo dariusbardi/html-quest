@@ -54,7 +54,7 @@
     { id: 'boss', icon: 'badge-boss', name: 'Boss-Bezwinger', desc: 'Ein Boss-Level geschafft', test: function (s) { return countType(s, 'projekt') >= 1; } },
     { id: 'boss5', icon: 'badge-boss5', name: 'Drachentöter', desc: '5 Boss-Level geschafft', test: function (s) { return countType(s, 'projekt') >= 5; } },
     { id: 'css', icon: 'badge-css', name: 'Farbenfroh', desc: 'Welt 8 abgeschlossen (CSS!)', test: function (s) { return worldDone(s, 8); } },
-    { id: 'play', icon: 'badge-play', name: 'Forscher', desc: 'Eine Datei in der Spielwiese gespeichert', test: function (s) { return !!s.flags.savedFile; } },
+    { id: 'play', icon: 'badge-play', name: 'Forscher', desc: 'Ein eigenes Projekt erstellt', test: function (s) { return !!s.flags.savedFile; } },
     { id: 'ref', icon: 'badge-ref', name: 'Nachschlager', desc: 'Einen Befehl aus dem Lexikon kopiert', test: function (s) { return !!s.flags.copiedRef; } },
     { id: 'img', icon: 'badge-img', name: 'Fotograf', desc: 'Ein eigenes Bild hochgeladen', test: function (s) { return !!s.flags.uploadedImage; } }
   ];
@@ -72,8 +72,15 @@
   } catch (e) { /* ignorieren */ }
   let saveTimer = null;
   function save() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 200); }
-  function saveNow() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* voll/gesperrt */ } }
-  window.addEventListener('beforeunload', saveNow);
+  let fsStatus = null;   // Speicherort der Projekte (siehe Projekte)
+  function saveNow() { S.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* voll/gesperrt */ } stateToFolder(); }
+  window.addEventListener('beforeunload', function (e) {
+    saveNow();
+    if (typeof P !== 'undefined' && P && P.dirty) {   // letzte Änderung noch nicht im Ordner
+      e.preventDefault(); e.returnValue = '';
+      flushProject().then(function () { if (window.questApp) window.questApp.close(); });
+    }
+  });
 
   function doneCount(s) { return Object.keys((s || S).done).length; }
   function countStars(s, n) { return Object.values(s.done).filter(function (v) { return v >= n; }).length; }
@@ -161,7 +168,7 @@
     if (desk.nativeFrame) document.documentElement.classList.add('maximized'); // Windows 11 rundet selbst
     $('#winMin').onclick = function () { desk.minimize(); };
     $('#winMax').onclick = function () { desk.toggleMaximize(); };
-    $('#winClose').onclick = function () { saveNow(); desk.close(); };
+    $('#winClose').onclick = function () { saveNow(); flushProject().then(function () { desk.close(); }); };
     desk.onMaximized(function (m) { if (!desk.nativeFrame) document.documentElement.classList.toggle('maximized', m); });
     const grip = $('#resizeGrip');
     grip.addEventListener('mousedown', function (e) { e.preventDefault(); desk.resizeStart(); });
@@ -189,7 +196,7 @@
     if (v === 'map') renderMap();
     if (v === 'profile') renderProfile();
     if (v === 'level') { if (!currentLevel) openLevel(S.last || nextOpenLevel()); setTimeout(function () { levelCM.refresh(); if (!isPhone()) levelCM.focus(); }, 30); }
-    if (v === 'play') { initPlayground(); setTimeout(function () { playCM.refresh(); if (!isPhone()) playCM.focus(); }, 30); }
+    if (v === 'play') { initPlayground(); renderPlayView(); setTimeout(function () { playCM.refresh(); if (P && !isPhone()) playCM.focus(); }, 30); }
     if (v === 'ref' && !$('#refPage').firstChild) renderReference($('#refPage'), false);
   }
   $$('.nav-btn').forEach(function (b) { b.addEventListener('click', function () { showView(b.dataset.view); }); });
@@ -214,7 +221,7 @@
     $('#heroPct').textContent = pct + '%';
     const name = S.name ? S.name : '';
     if (d === 0) { $('#heroEyebrow').textContent = 'Willkommen' + (name ? ', ' + name : '') + '!'; $('#heroTitle').textContent = 'Von 0 auf HTML-Profi'; $('#continueBtn').innerHTML = ic('play') + '<span>Los geht’s mit Level 1</span>'; }
-    else if (d >= TOTAL) { $('#heroEyebrow').textContent = 'Legende!'; $('#heroTitle').textContent = 'Du hast alle Level geschafft!'; $('#continueBtn').innerHTML = ic('play') + '<span>Zur Spielwiese</span>'; }
+    else if (d >= TOTAL) { $('#heroEyebrow').textContent = 'Legende!'; $('#heroTitle').textContent = 'Du hast alle Level geschafft!'; $('#continueBtn').innerHTML = ic('play') + '<span>Zu deinen Projekten</span>'; }
     else { $('#heroEyebrow').textContent = 'Weiter so' + (name ? ', ' + name : '') + '!'; $('#heroTitle').textContent = RANKS[Math.min(10, Math.floor(d / 10))] + ' · ' + d + ' von ' + TOTAL + ' Leveln'; $('#continueBtn').innerHTML = ic('play') + '<span>Weiter mit Level ' + nextOpenLevel() + '</span>'; }
 
     const cur = nextOpenLevel();
@@ -281,7 +288,7 @@
     cm.setCursor(n, 0);
   }
 
-  function writePreview(frame, code) {
+  function writePreview(frame, code, opts) {
     let y = 0;
     try { y = frame.contentWindow ? frame.contentWindow.scrollY : 0; } catch (e) { /* */ }
     frame.onload = function () {
@@ -299,14 +306,14 @@
         } else if (/^(https?:|mailto:)/i.test(href)) {
           toast('Öffnet im Browser: ' + href.slice(0, 50));
           openExternal(href);
-        } else {
+        } else if (!(opts && opts.onLink && opts.onLink(href))) {
           toast('Link zu „' + href + '“ (gibt es in der App nicht)');
         }
       }, true);
       doc.addEventListener('submit', function (e) { e.preventDefault(); toast('Formular abgeschickt! (nur Übung)', 'ok'); }, true);
       reportBrokenImages(frame, doc);
     };
-    frame.srcdoc = window.QuestImages ? QuestImages.resolve(code) : code;
+    frame.srcdoc = opts && opts.resolve ? opts.resolve(code) : window.QuestImages ? QuestImages.resolve(code) : code;
   }
 
   // ---------- Hinweis, wenn ein Bild nicht lädt ----------
@@ -314,7 +321,14 @@
     const s = String(src || '').trim();
     if (!s) return 'Ein Bild hat kein <b>src</b> – woher soll der Browser das Bild nehmen?';
     let m;
-    if ((m = /^meine-bilder\/(.+)$/.exec(s))) return 'Eigenes Bild <b>' + escapeHtml(m[1]) + '</b> gibt es nicht. Lade es über den Knopf <b>„Bilder“</b> hoch oder prüfe den Dateinamen.';
+    if ((m = /^(?:\.\/)?bilder\/(.+)$/.exec(s)) && !/^meine-/.test(s)) return 'Das Bild <b>bilder/' + escapeHtml(m[1]) + '</b> gibt es nicht. Tippfehler? Schau unter <b>„Bilder“</b>, welche es gibt.';
+    if (window.QuestImages && QuestImages.isLocal(s) && !/^[a-z]:\\/i.test(s)) {
+      const file = s.split(/[?#]/)[0].split('/').pop();
+      const stem = QuestImages.normName(file).replace(/\.[a-z0-9]+$/, '');
+      const near = QuestImages.list().filter(function (x) { return x.name.replace(/\.[a-z0-9]+$/, '') === stem; })[0];
+      if (near) return 'Die Datei <b>' + escapeHtml(file) + '</b> gibt es nicht – aber <b>' + escapeHtml(near.name) + '</b>. Andere Endung? Schreib <code>src="' + escapeHtml(near.name) + '"</code>.';
+      return 'Die Bilddatei <b>' + escapeHtml(file) + '</b> gibt es hier noch nicht. Lade sie über <b>„Bilder“</b> hoch oder zieh sie in den Code-Editor – dann klappt <code>src="' + escapeHtml(file) + '"</code> sofort.';
+    }
     if ((m = /^(?:\.\/)?bilder\/(.+)$/.exec(s))) return 'Das Bild <b>bilder/' + escapeHtml(m[1]) + '</b> gibt es nicht. Tippfehler? Schau unter <b>„Bilder“</b>, welche es gibt.';
     if (/^https?:\/\//i.test(s)) {
       const isImgExt = /\.(jpe?g|png|gif|webp|svg|bmp|avif)(\?|#|$)/i.test(s);
@@ -350,8 +364,8 @@
 
   // ---------- Speichern & Öffnen ----------
   let saveCtx = null; // { code, name }
-  function openSaveDialog(code, name) {
-    saveCtx = { code: code, name: name };
+  function openSaveDialog(code, name, project) {
+    saveCtx = { code: code, name: name, project: !!project };
     $('#saveModal').classList.add('open');
     setTimeout(function () { $('#saveAsHtml').focus(); }, 50);
   }
@@ -366,11 +380,13 @@
   }
   $('#saveAsHtml').onclick = async function () {
     if (!saveCtx) return; closeSaveDialog();
+    if (saveCtx.project && P) { try { await exportProjectHtml(); toast('HTML-Datei wird heruntergeladen (Bilder und CSS sind eingebaut)', 'ok', 4000); } catch (err) { toast(err.message, 'bad'); } return; }
     const r = await QuestExport.saveHtml(saveCtx.code, saveCtx.name + '.html');
     savedInfo(r, 'HTML-Datei „' + saveCtx.name + '.html“');
   };
   $('#saveAsZip').onclick = async function () {
     if (!saveCtx) return; closeSaveDialog();
+    if (saveCtx.project && P) { try { const z = await exportProjectZip(); toast('ZIP mit ' + z.count + ' Dateien wird heruntergeladen', 'ok', 4000); } catch (err) { toast(err.message, 'bad'); } return; }
     const r = await QuestExport.saveZip(saveCtx.code, saveCtx.name);
     savedInfo(r, 'Projekt-Ordner „' + saveCtx.name + '.zip“' + (r.count ? ' mit ' + r.count + (r.count === 1 ? ' Bild' : ' Bildern') : ''));
   };
@@ -599,49 +615,565 @@
   }
   makeSplitter($('#levelSplitter')); makeSplitter($('#playSplitter'));
 
-  // ---------- Spielwiese ----------
+  // ---------- Projekte: echte Website-Ordner ----------
   const TEMPLATES = [
-    { name: 'Leeres Grundgerüst', code: '<!DOCTYPE html>\n<html lang="de">\n  <head>\n    <meta charset="UTF-8">\n    <title>Meine Seite</title>\n  </head>\n  <body>\n    <h1>Hallo Welt!</h1>\n    \n  </body>\n</html>\n' },
-    { name: 'Steckbrief', code: '<!DOCTYPE html>\n<html lang="de">\n  <head>\n    <meta charset="UTF-8">\n    <title>Mein Steckbrief</title>\n    <style>\n      body { font-family: Arial, sans-serif; background: #f3f0ff; padding: 20px; }\n      h1 { color: #6a46ff; }\n      img { border-radius: 50%; }\n    </style>\n  </head>\n  <body>\n    <h1>Steckbrief</h1>\n    <img src="bilder/katze.svg" alt="Mein Profilbild" width="120">\n    <ul>\n      <li><strong>Name:</strong> Alex</li>\n      <li><strong>Klasse:</strong> 10b</li>\n      <li><strong>Hobbys:</strong> Fußball, Musik, Zocken</li>\n    </ul>\n  </body>\n</html>\n' },
-    { name: 'Visitenkarte mit CSS', code: '<!DOCTYPE html>\n<html lang="de">\n  <head>\n    <meta charset="UTF-8">\n    <title>Visitenkarte</title>\n    <style>\n      body { background: #1c1f3a; display: flex; justify-content: center; padding-top: 60px; font-family: Segoe UI, Arial, sans-serif; }\n      .karte { background: white; width: 320px; padding: 24px; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.4); text-align: center; }\n      .karte h2 { margin: 10px 0 4px; color: #6a46ff; }\n      .karte p { color: #666; margin: 4px 0; }\n      a { color: #0ea5c6; }\n    </style>\n  </head>\n  <body>\n    <div class="karte">\n      <img src="bilder/rakete.svg" alt="Rakete" width="80">\n      <h2>Alex Beispiel</h2>\n      <p>Web-Entwickler:in in Ausbildung</p>\n      <p><a href="mailto:alex@example.de">alex@example.de</a></p>\n    </div>\n  </body>\n</html>\n' },
-    { name: 'Mini-Website (Layout)', code: '<!DOCTYPE html>\n<html lang="de">\n  <head>\n    <meta charset="UTF-8">\n    <title>Meine Website</title>\n    <style>\n      body { margin: 0; font-family: Arial, sans-serif; }\n      header { background: #6a46ff; color: white; padding: 20px; }\n      nav { display: flex; gap: 16px; background: #eee; padding: 10px 20px; }\n      main { padding: 20px; }\n      .karten { display: flex; gap: 12px; }\n      .karte { flex: 1; background: #f3f0ff; padding: 16px; border-radius: 12px; }\n      footer { background: #222; color: #aaa; padding: 12px 20px; }\n    </style>\n  </head>\n  <body>\n    <header><h1>Meine Website</h1></header>\n    <nav><a href="#">Start</a><a href="#">Über mich</a><a href="#">Kontakt</a></nav>\n    <main>\n      <h2>Willkommen!</h2>\n      <div class="karten">\n        <div class="karte"><h3>Hobbys</h3><p>Fußball und Musik.</p></div>\n        <div class="karte"><h3>Schule</h3><p>Lieblingsfach: Informatik.</p></div>\n        <div class="karte"><h3>Ziele</h3><p>Eine eigene App bauen.</p></div>\n      </div>\n    </main>\n    <footer>© 2026 Ich</footer>\n  </body>\n</html>\n' }
+    { name: 'Leer', files: { 'index.html': '<!DOCTYPE html>\n<html lang="de">\n  <head>\n    <meta charset="UTF-8">\n    <title>Meine Seite</title>\n  </head>\n  <body>\n    <h1>Hallo Welt!</h1>\n    \n  </body>\n</html>\n' } },
+    { name: 'Steckbrief', files: { 'index.html': '<!DOCTYPE html>\n<html lang="de">\n  <head>\n    <meta charset="UTF-8">\n    <title>Mein Steckbrief</title>\n    <style>\n      body { font-family: Arial, sans-serif; background: #f3f0ff; padding: 20px; }\n      h1 { color: #6a46ff; }\n      img { border-radius: 50%; }\n    </style>\n  </head>\n  <body>\n    <h1>Steckbrief</h1>\n    <img src="bilder/katze.svg" alt="Mein Profilbild" width="120">\n    <ul>\n      <li><strong>Name:</strong> Alex</li>\n      <li><strong>Klasse:</strong> 10b</li>\n      <li><strong>Hobbys:</strong> Fußball, Musik, Zocken</li>\n    </ul>\n  </body>\n</html>\n' } },
+    { name: 'Visitenkarte', files: { 'index.html': '<!DOCTYPE html>\n<html lang="de">\n  <head>\n    <meta charset="UTF-8">\n    <title>Visitenkarte</title>\n    <style>\n      body { background: #1c1f3a; display: flex; justify-content: center; padding-top: 60px; font-family: Segoe UI, Arial, sans-serif; }\n      .karte { background: white; width: 320px; padding: 24px; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.4); text-align: center; }\n      .karte h2 { margin: 10px 0 4px; color: #6a46ff; }\n      .karte p { color: #666; margin: 4px 0; }\n      a { color: #0ea5c6; }\n    </style>\n  </head>\n  <body>\n    <div class="karte">\n      <img src="bilder/rakete.svg" alt="Rakete" width="80">\n      <h2>Alex Beispiel</h2>\n      <p>Web-Entwickler:in in Ausbildung</p>\n      <p><a href="mailto:alex@example.de">alex@example.de</a></p>\n    </div>\n  </body>\n</html>\n' } },
+    { name: 'Website mit 2 Seiten + CSS', files: {
+      'index.html': '<!DOCTYPE html>\n<html lang="de">\n  <head>\n    <meta charset="UTF-8">\n    <title>Meine Website</title>\n    <link rel="stylesheet" href="style.css">\n  </head>\n  <body>\n    <header>\n      <h1>Meine Website</h1>\n      <nav><a href="index.html">Start</a> <a href="ueber-mich.html">Über mich</a></nav>\n    </header>\n    <main>\n      <h2>Willkommen!</h2>\n      <p>Das ist die Startseite. Klick oben auf „Über mich“.</p>\n      <img src="bilder/rakete-fliegt.gif" alt="Eine fliegende Rakete" width="120">\n    </main>\n  </body>\n</html>\n',
+      'ueber-mich.html': '<!DOCTYPE html>\n<html lang="de">\n  <head>\n    <meta charset="UTF-8">\n    <title>Über mich</title>\n    <link rel="stylesheet" href="style.css">\n  </head>\n  <body>\n    <header>\n      <h1>Über mich</h1>\n      <nav><a href="index.html">Start</a> <a href="ueber-mich.html">Über mich</a></nav>\n    </header>\n    <main>\n      <p>Hier schreibst du etwas über dich.</p>\n      <img src="bilder/hund.svg" alt="Ein Hund" width="120">\n    </main>\n  </body>\n</html>\n',
+      'style.css': '/* Das Aussehen für ALLE Seiten */\nbody {\n  margin: 0;\n  font-family: Arial, sans-serif;\n  background: #f4f6fb;\n}\nheader {\n  background: #2440c4;\n  color: white;\n  padding: 16px 24px;\n}\nnav a {\n  color: white;\n  margin-right: 14px;\n}\nmain {\n  padding: 24px;\n}\n'
+    } }
   ];
+  const TEXT_EXT = /\.(html?|css|js|txt|json|md)$/i;
+  const HTML_EXT = /\.html?$/i;
   let playCM = null;
-  const updatePlayPreview = debounce(function () { writePreview($('#playPreview'), playCM.getValue()); }, 250);
+  let P = null;                  // offenes Projekt
+  let hubOpen = false;
+
+  function relTime(ms) {
+    if (!ms) return '';
+    const d = (Date.now() - ms) / 1000;
+    if (d < 60) return 'gerade eben';
+    if (d < 3600) return 'vor ' + Math.floor(d / 60) + ' Min.';
+    if (d < 86400) return 'vor ' + Math.floor(d / 3600) + ' Std.';
+    if (d < 172800) return 'gestern';
+    return new Date(ms).toLocaleDateString('de-DE');
+  }
+  function dirOf(p) { const i = String(p).lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i + 1); }
+  function joinPath(baseDir, v) {
+    let s = String(v).trim().split(/[?#]/)[0].replace(/\\/g, '/');
+    try { s = decodeURIComponent(s); } catch (e) { /* */ }
+    const out = [];
+    (baseDir + s).split('/').forEach(function (x) { if (!x || x === '.') return; if (x === '..') { out.pop(); return; } out.push(x); });
+    return out.join('/');
+  }
+  function projectLabel(name) {
+    const k = QuestFS.kind;
+    if (k === 'desktop') { const r = QuestFS.label(), sep = r.indexOf('\\') >= 0 ? '\\' : '/'; return r + sep + 'Projekte' + sep + name; }
+    if (k === 'folder') return 'HTML-Quest/Projekte/' + name;
+    return 'im Browser gespeichert';
+  }
+  function findProjectFile(path) {
+    if (!P || !path) return null;
+    if (P.files.some(function (f) { return f.path === path; })) return path;
+    const lc = path.toLowerCase(), n = window.QuestImages ? QuestImages.normName(path.split('/').pop()) : '';
+    const f = P.files.find(function (x) { return x.path.toLowerCase() === lc; }) ||
+      P.files.find(function (x) { return dirOf(x.path) === dirOf(path) && QuestImages.normName(x.path.split('/').pop()) === n; });
+    return f ? f.path : null;
+  }
+  function htmlFiles() { return P ? P.files.filter(function (f) { return HTML_EXT.test(f.path); }).map(function (f) { return f.path; }) : []; }
+  function firstHtml() { const h = htmlFiles(); return h.indexOf('index.html') >= 0 ? 'index.html' : h.sort()[0]; }
+
+  // ----- Speichern-Anzeige -----
+  function setSaveState(st, msg) {
+    const el = $('#saveState'); if (!el) return;
+    el.className = 'save-state ' + st;
+    el.innerHTML = st === 'saved' ? ic('check') + 'Gespeichert' : st === 'saving' ? 'Speichert …' : st === 'dirty' ? 'Ungespeichert …' : ic('alert') + 'Nicht gespeichert! ' + escapeHtml(msg || '');
+  }
+
+  // ----- Dateien laden -----
+  async function loadAsset(path) {
+    const f = P.files.find(function (x) { return x.path === path; });
+    if (!f || f.size > 25 * 1024 * 1024) return;
+    try {
+      if (TEXT_EXT.test(path)) { if (!HTML_EXT.test(path) || P.texts[path] == null) P.texts[path] = await QuestFS.readText(P.name, path); }
+      else { const b = await QuestFS.readBlob(P.name, path); if (P.urls[path]) URL.revokeObjectURL(P.urls[path]); P.urls[path] = URL.createObjectURL(b); }
+      P.loaded[path] = f.mtime;
+    } catch (e) { /* Datei gerade nicht lesbar */ }
+  }
+  async function loadAssets() {
+    for (const f of P.files) { if (!HTML_EXT.test(f.path)) await loadAsset(f.path); }
+  }
+
+  // ----- Vorschau -----
+  function textBlob(path, type) {
+    const text = P.texts[path] || '';
+    const c = P.blobCache[path];
+    if (c && c.text === text) return c.url;
+    if (c) URL.revokeObjectURL(c.url);
+    const body = type === 'text/css' ? resolveProject(text, path) : text;
+    const url = URL.createObjectURL(new Blob([body], { type: type + ';charset=utf-8' }));
+    P.blobCache[path] = { text: text, url: url };
+    return url;
+  }
+  function projUrl(v, from) {
+    if (!QuestImages.isLocal(v)) return null;
+    const f = findProjectFile(joinPath(dirOf(from), v));
+    if (f) {
+      if (HTML_EXT.test(f)) return null;
+      if (/\.css$/i.test(f)) return textBlob(f, 'text/css');
+      if (/\.js$/i.test(f)) return textBlob(f, 'text/javascript');
+      return P.urls[f] || null;
+    }
+    const b = QuestImages.builtinOf(v); if (b) return new URL(b, document.baseURI).href;
+    const g = QuestImages.find(v); return g ? QuestImages.url(g) : null;
+  }
+  function resolveProject(code, from) { return QuestImages.mapPaths(code, function (v) { return projUrl(v, from); }); }
+  const updatePlayPreview = debounce(function () {
+    if (!P || !P.page) return;
+    const code = P.file === P.page ? playCM.getValue() : (P.texts[P.page] || '');
+    $('#playUrl').textContent = P.page;
+    writePreview($('#playPreview'), code, {
+      resolve: function (c) { return resolveProject(c, P.page); },
+      onLink: function (href) {
+        const f = findProjectFile(joinPath(dirOf(P.page), href));
+        if (f && HTML_EXT.test(f)) { openFile(f); toast('Seite „' + f + '“ geöffnet'); return true; }
+        if (f) { toast('„' + f + '“ liegt im Projektordner'); return true; }
+        if (/\.html?$/i.test(href.split(/[?#]/)[0])) { toast('Die Seite „' + href + '“ gibt es noch nicht. Leg sie mit „Neue Datei“ an!', 'bad', 4000); return true; }
+        return false;
+      }
+    });
+  }, 250);
+
+  // ----- Fehlende Bilder automatisch in den Projektordner kopieren -----
+  // So ist der Ordner immer eine komplette, echte Website (auch ohne HTML-Quest).
+  const ensureAssetsSoon = debounce(function () { ensureAssets(); }, 1500);
+  async function ensureAssets() {
+    if (!P) return;
+    const name = P.name, todo = {};
+    Object.keys(P.texts).forEach(function (path) {
+      if (!/\.(html?|css)$/i.test(path)) return;
+      QuestImages.mapPaths(P.texts[path], function (v) {
+        if (!QuestImages.isLocal(v)) return null;
+        const target = joinPath(dirOf(path), v);
+        if (!target || findProjectFile(target)) return null;
+        const b = QuestImages.builtinOf(v), g = b ? null : QuestImages.find(v);
+        if (b || g) todo[target] = b ? { builtin: b } : { mine: g };
+        return null;
+      });
+    });
+    const copied = [];
+    for (const target of Object.keys(todo)) {
+      let blob = null;
+      if (todo[target].builtin) { const d = window.BILDER_DATA && BILDER_DATA[todo[target].builtin]; if (d) blob = await (await fetch(d)).blob(); }
+      else blob = await QuestImages.getBlob(todo[target].mine);
+      if (!blob || !P || P.name !== name) continue;
+      try {
+        const mt = await QuestFS.writeBlob(name, target, blob);
+        P.files.push({ path: target, size: blob.size, mtime: mt || Date.now() });
+        P.urls[target] = URL.createObjectURL(blob); P.loaded[target] = mt;
+        copied.push(target);
+      } catch (e) { /* später nochmal */ }
+    }
+    if (copied.length) { renderFileSelect(); renderImgDrawerIfOpen(); toast(copied.length === 1 ? '„' + copied[0] + '“ wurde in deinen Projektordner kopiert' : copied.length + ' Bilder wurden in deinen Projektordner kopiert', 'ok', 3500); }
+  }
+
+  // ----- Öffnen, Speichern -----
+  async function flushProject() {
+    if (!P || !P.dirty) return true;
+    clearTimeout(P.timer);
+    const name = P.name, file = P.file, text = P.texts[file];
+    P.dirty = false; setSaveState('saving');
+    try {
+      const mt = await QuestFS.writeText(name, file, text);
+      if (P && P.name === name) {
+        P.loaded[file] = mt || Date.now();
+        const f = P.files.find(function (x) { return x.path === file; });
+        if (f) { f.mtime = P.loaded[file]; f.size = text.length; } else P.files.push({ path: file, size: text.length, mtime: P.loaded[file] });
+        setSaveState(P.dirty ? 'dirty' : 'saved');
+        ensureAssetsSoon();
+      }
+      return true;
+    } catch (e) {
+      if (P && P.name === name) { P.dirty = true; setSaveState('error', e.message); }
+      return false;
+    }
+  }
+  function onProjectEdit() {
+    if (!P || P.loading) return;
+    P.texts[P.file] = playCM.getValue();
+    P.dirty = true; setSaveState('dirty');
+    clearTimeout(P.timer); P.timer = setTimeout(flushProject, 600);
+    updatePlayPreview();
+  }
   function initPlayground() {
     if (playCM) return;
-    playCM = makeEditor($('#playEditor'), function () { S.playground = playCM.getValue(); save(); updatePlayPreview(); },
-      { 'Ctrl-S': function () { savePlayground(); }, 'Cmd-S': function () { savePlayground(); } });
+    const saveKey = function () { flushProject().then(function (ok) { if (ok) toast('Gespeichert – das passiert übrigens auch automatisch', 'ok'); }); };
+    playCM = makeEditor($('#playEditor'), onProjectEdit, { 'Ctrl-S': saveKey, 'Cmd-S': saveKey });
     hookEditorImages(playCM);
-    const code = S.playground != null ? S.playground : TEMPLATES[0].code;
-    playCM.setValue(code); playCM.clearHistory(); smartCursor(playCM);
-    writePreview($('#playPreview'), code);
-    const sel = $('#templateSelect');
-    TEMPLATES.forEach(function (t, i) { const o = document.createElement('option'); o.value = String(i); o.textContent = t.name; sel.appendChild(o); });
-    sel.onchange = function () {
-      if (sel.value === '') return;
-      if (confirm('Vorlage „' + TEMPLATES[+sel.value].name + '“ laden? Dein aktueller Code wird ersetzt.')) { playCM.setValue(TEMPLATES[+sel.value].code); }
-      sel.value = '';
-    };
   }
-  function savePlayground() { openSaveDialog(playCM.getValue(), 'meine-website'); }
-  $('#playSave').onclick = function () { savePlayground(); };
-  $('#playOpen').onclick = function () { $('#playFile').click(); };
-  $('#playFile').onchange = function (e) {
-    const f = e.target.files[0]; if (!f) return;
-    e.target.value = '';
-    if (/\.zip$/i.test(f.name)) {
-      QuestExport.openProjectZip(f).then(function (res) {
-        playCM.setValue(res.code); renderImgDrawerIfOpen();
-        toast('Projekt „' + f.name + '“ geöffnet' + (res.imported ? ' – ' + res.imported + ' Bild(er) zu „Meine Bilder“ hinzugefügt' : ''), 'ok', 4000);
-      }).catch(function (err) { toast(err.message || 'ZIP konnte nicht geöffnet werden', 'bad', 4000); });
-      return;
+  function modeFor(path) { return /\.css$/i.test(path) ? 'css' : /\.js$/i.test(path) ? 'javascript' : 'htmlmixed'; }
+  async function openFile(path) {
+    if (!P) return;
+    await flushProject();
+    P.loading = true;
+    try {
+      const text = await QuestFS.readText(P.name, path);
+      P.texts[path] = text;
+      const f = P.files.find(function (x) { return x.path === path; }); P.loaded[path] = f ? f.mtime : Date.now();
+    } catch (e) { P.loading = false; toast('„' + path + '“ konnte nicht geöffnet werden', 'bad'); return; }
+    P.file = path;
+    if (HTML_EXT.test(path)) P.page = path;
+    else if (!P.page) { P.page = firstHtml(); if (P.page && P.texts[P.page] == null) { try { P.texts[P.page] = await QuestFS.readText(P.name, P.page); } catch (e) { /* */ } } }
+    playCM.setOption('mode', modeFor(path));
+    playCM.setValue(P.texts[path]); playCM.clearHistory();
+    if (HTML_EXT.test(path)) smartCursor(playCM);
+    P.loading = false;
+    S.projectFile = S.projectFile || {}; S.projectFile[P.name] = path; save();
+    renderFileSelect(); setSaveState('saved'); updatePlayPreview();
+    setTimeout(function () { playCM.refresh(); }, 20);
+  }
+  async function openProject(name, file) {
+    await flushProject();
+    let files;
+    try { files = await QuestFS.files(name); }
+    catch (e) { toast('Projekt „' + name + '“ konnte nicht geöffnet werden: ' + e.message, 'bad', 5000); return; }
+    if (P) { Object.values(P.urls).forEach(URL.revokeObjectURL); Object.values(P.blobCache).forEach(function (c) { URL.revokeObjectURL(c.url); }); }
+    P = { name: name, files: files, file: null, page: null, urls: {}, texts: {}, loaded: {}, blobCache: {}, dirty: false, timer: null, loading: false };
+    if (!files.some(function (f) { return HTML_EXT.test(f.path); })) {
+      await QuestFS.writeText(name, 'index.html', TEMPLATES[0].files['index.html']);
+      P.files = await QuestFS.files(name);
     }
-    const r = new FileReader();
-    r.onload = function () { playCM.setValue(String(r.result)); toast('„' + f.name + '“ geöffnet', 'ok'); };
-    r.readAsText(f);
+    await loadAssets();
+    S.lastProject = name; save();
+    closeHub();
+    showView('play');
+    renderProjectHead();
+    const want = file || (S.projectFile && S.projectFile[name]);
+    await openFile(want && P.files.some(function (f) { return f.path === want; }) ? want : firstHtml());
+    // alle HTML/CSS-Texte kennen, damit fehlende Bilder kopiert werden können
+    for (const h of htmlFiles()) { if (P.texts[h] == null) { try { P.texts[h] = await QuestFS.readText(name, h); } catch (e) { /* */ } } }
+    ensureAssets();
+    if (!isPhone()) playCM.focus();
+  }
+  async function closeProject() {
+    await flushProject();
+    P = null; S.lastProject = null; save();
+    renderPlayView();
+  }
+  function renderProjectHead() {
+    if (!P) return;
+    $('#projName').textContent = P.name;
+    $('#projPath').textContent = projectLabel(P.name);
+    $('#projPath').title = projectLabel(P.name);
+    $('#projFolder').hidden = !QuestFS.has('openFolder');
+  }
+  function renderFileSelect() {
+    if (!P) return;
+    const sel = $('#fileSelect');
+    const list = P.files.filter(function (f) { return TEXT_EXT.test(f.path); }).map(function (f) { return f.path; })
+      .sort(function (a, b) { return (a === 'index.html' ? -1 : b === 'index.html' ? 1 : 0) || (HTML_EXT.test(b) - HTML_EXT.test(a)) || a.localeCompare(b); });
+    sel.innerHTML = list.map(function (p) { return '<option value="' + escapeHtml(p) + '"' + (p === P.file ? ' selected' : '') + '>' + escapeHtml(p) + '</option>'; }).join('');
+  }
+  $('#fileSelect').onchange = function (e) { openFile(e.target.value); };
+  function renderPlayView() {
+    const has = !!P;
+    $('#view-play').classList.toggle('has-project', has);
+    if (!has) renderHub($('#projHubHost'), false);
+    else { renderProjectHead(); setTimeout(function () { playCM.refresh(); }, 20); }
+  }
+
+  // Änderungen von außen (z. B. Bild in den Ordner kopiert, Datei im Editor geändert)
+  let refreshing = false;
+  async function refreshProject() {
+    if (!P || refreshing || hubOpen) return;
+    refreshing = true;
+    try {
+      const name = P.name, files = await QuestFS.files(name);
+      if (!P || P.name !== name) return;
+      const old = {}; P.files.forEach(function (f) { old[f.path] = f.mtime; });
+      let changed = false;
+      P.files = files;
+      for (const f of files) {
+        if (old[f.path] == null || (P.loaded[f.path] && f.mtime > P.loaded[f.path] + 500)) {
+          changed = true;
+          if (f.path === P.file) {
+            if (!P.dirty) {
+              const cur = playCM.getCursor(); const text = await QuestFS.readText(name, f.path);
+              if (text !== playCM.getValue()) { P.loading = true; P.texts[f.path] = text; playCM.setValue(text); playCM.setCursor(cur); P.loading = false; toast('„' + f.path + '“ wurde außerhalb geändert – neu geladen'); }
+              P.loaded[f.path] = f.mtime;
+            }
+          } else if (HTML_EXT.test(f.path)) { P.texts[f.path] = await QuestFS.readText(name, f.path); P.loaded[f.path] = f.mtime; }
+          else await loadAsset(f.path);
+        }
+      }
+      Object.keys(P.urls).forEach(function (p) { if (!files.some(function (f) { return f.path === p; })) { URL.revokeObjectURL(P.urls[p]); delete P.urls[p]; changed = true; } });
+      if (Object.keys(old).length !== files.length) changed = true;
+      if (changed) { renderFileSelect(); renderImgDrawerIfOpen(); updatePlayPreview(); }
+    } catch (e) { /* Ordner gerade nicht erreichbar */ }
+    finally { refreshing = false; }
+  }
+  window.addEventListener('focus', function () { refreshProject(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshProject(); });
+  setInterval(function () { if (currentView === 'play' && !document.hidden) refreshProject(); }, 5000);
+
+  // ----- Projekt umbenennen -----
+  $('#projName').onclick = function () {
+    if (!P) return;
+    const h = $('#projName'), inp = document.createElement('input');
+    inp.className = 'proj-name-input'; inp.value = P.name; inp.maxLength = 60;
+    h.replaceWith(inp); inp.focus(); inp.select();
+    let done = false;
+    const finish = async function (ok) {
+      if (done) return; done = true;
+      inp.replaceWith(h);
+      const nn = QuestFS.cleanProjectName(inp.value);
+      if (!ok || !P || nn === P.name) return;
+      await flushProject();
+      try {
+        const old = P.name, n = await QuestFS.rename(old, nn);
+        P.name = n; S.lastProject = n; if (S.projectFile && S.projectFile[old]) { S.projectFile[n] = S.projectFile[old]; delete S.projectFile[old]; } save();
+        renderProjectHead(); toast('Projekt heißt jetzt „' + n + '“', 'ok');
+      } catch (e) { toast('Umbenennen ging nicht: ' + e.message, 'bad', 4000); }
+    };
+    inp.onkeydown = function (e) { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); };
+    inp.onblur = function () { finish(true); };
   };
+  $('#projBack').onclick = function () { closeProject(); };
+  $('#projFolder').onclick = function () { if (P) QuestFS.openFolder(P.name).catch(function (e) { toast(e.message, 'bad'); }); };
   $('#playRef').onclick = function () { openDrawer(); };
+
+  // ----- Neue Datei -----
+  function openFileModal() {
+    const m = $('#fileModal');
+    if (!$('#newPageName')) {
+      const lab = document.createElement('label'); lab.className = 'fname-field';
+      lab.innerHTML = '<span>Name der neuen Seite</span><span class="fname-row"><input id="newPageName" value="ueber-mich" spellcheck="false" autocomplete="off"><b>.html</b></span>';
+      m.querySelector('.save-opts').before(lab);
+    }
+    $('#newCss').hidden = !!findProjectFile('style.css');
+    m.classList.add('open');
+    setTimeout(function () { $('#newPageName').focus({ preventScroll: true }); $('#newPageName').select(); }, 50);
+  }
+  function closeFileModal() { $('#fileModal').classList.remove('open'); }
+  $('#newFileBtn').onclick = function () { if (P) openFileModal(); };
+  $('#fileCancel').onclick = closeFileModal;
+  $('#fileModal').addEventListener('click', function (e) { if (e.target.id === 'fileModal') closeFileModal(); });
+  async function createFile(path, text) {
+    if (findProjectFile(path)) { toast('„' + path + '“ gibt es schon – ich öffne sie', 'bad'); closeFileModal(); return openFile(findProjectFile(path)); }
+    try {
+      const mt = await QuestFS.writeText(P.name, path, text);
+      P.files.push({ path: path, size: text.length, mtime: mt || Date.now() });
+      closeFileModal(); await openFile(path);
+      toast('„' + path + '“ angelegt', 'ok');
+    } catch (e) { toast('Ging nicht: ' + e.message, 'bad'); }
+  }
+  $('#newPage').onclick = function () {
+    const base = (QuestImages.normName($('#newPageName').value || 'seite').replace(/\.html?$/i, '') || 'seite');
+    const title = base.replace(/[-_]+/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); });
+    const css = findProjectFile('style.css') ? '    <link rel="stylesheet" href="style.css">\n' : '';
+    createFile(base + '.html', '<!DOCTYPE html>\n<html lang="de">\n  <head>\n    <meta charset="UTF-8">\n    <title>' + title + '</title>\n' + css + '  </head>\n  <body>\n    <h1>' + title + '</h1>\n    <p><a href="index.html">Zurück zur Startseite</a></p>\n    \n  </body>\n</html>\n');
+  };
+  $('#newCss').onclick = function () {
+    createFile('style.css', '/* Das Aussehen deiner Website. Einbinden im <head> jeder Seite mit:\n   <link rel="stylesheet" href="style.css">            */\n\nbody {\n  font-family: Arial, sans-serif;\n}\n');
+    setTimeout(function () { toast('Tipp: Schreib in den <head> deiner Seiten: <link rel="stylesheet" href="style.css">', '', 6000); }, 600);
+  };
+
+  // ----- Exportieren (ZIP / eine HTML-Datei) -----
+  $('#playSave').onclick = async function () { if (!P) return; await flushProject(); openSaveDialog(playCM.getValue(), P.name, true); };
+  async function dataUrlFor(v, from, depth) {
+    if (!QuestImages.isLocal(v)) return null;
+    const f = findProjectFile(joinPath(dirOf(from), v));
+    let blob = null;
+    if (f && HTML_EXT.test(f)) return null;
+    if (f && /\.css$/i.test(f)) {
+      const css = await inlineRefs(P.texts[f] != null ? P.texts[f] : await QuestFS.readText(P.name, f), f, depth + 1);
+      return 'data:text/css;charset=utf-8,' + encodeURIComponent(css);
+    }
+    if (f) blob = await QuestFS.readBlob(P.name, f);
+    else if (QuestImages.builtinOf(v)) { const d = window.BILDER_DATA && BILDER_DATA[QuestImages.builtinOf(v)]; return d || null; }
+    else if (QuestImages.find(v)) blob = await QuestImages.getBlob(QuestImages.find(v));
+    if (!blob) return null;
+    return new Promise(function (res) { const r = new FileReader(); r.onload = function () { res(r.result); }; r.readAsDataURL(blob); });
+  }
+  async function inlineRefs(code, from, depth) {
+    if (depth > 3) return code;
+    const vals = []; QuestImages.mapPaths(code, function (v) { vals.push(v); return null; });
+    const map = {};
+    for (const v of vals) { if (map[v] === undefined) map[v] = await dataUrlFor(v, from, depth); }
+    return QuestImages.mapPaths(code, function (v) { return map[v] || null; });
+  }
+  async function exportProjectHtml() {
+    const page = P.page || firstHtml();
+    const html = await inlineRefs(P.texts[page] != null ? P.texts[page] : await QuestFS.readText(P.name, page), page, 0);
+    downloadFile(QuestImages.normName(P.name).replace(/\.+$/, '') + (page === 'index.html' ? '' : '-' + page.replace(/\.html?$/i, '').replace(/\//g, '-')) + '.html', html, 'text/html;charset=utf-8');
+    return { missing: [] };
+  }
+  async function exportProjectZip() {
+    const root = (QuestImages.normName(P.name) || 'website') + '/';
+    const files = [];
+    for (const f of P.files) { const b = await QuestFS.readBlob(P.name, f.path); files.push({ path: root + f.path, bytes: new Uint8Array(await b.arrayBuffer()) }); }
+    downloadFile(root.slice(0, -1) + '.zip', QuestExport._makeZip(files), 'application/zip');
+    return { count: files.length, missing: [] };
+  }
+
+  // ----- Importieren (Ordner oder ZIP) -----
+  async function importEntries(name, entries) {
+    // gemeinsamen obersten Ordner entfernen (z. B. "meine-website/index.html")
+    const paths = entries.map(function (e) { return e.path.replace(/\\/g, '/'); });
+    const first = paths[0] ? paths[0].split('/')[0] : '';
+    const strip = first && paths.every(function (p) { return p.indexOf(first + '/') === 0; }) ? first.length + 1 : 0;
+    const n = await QuestFS.create(name || (strip ? first : 'Importiert'));
+    for (let i = 0; i < entries.length; i++) {
+      const rel = paths[i].slice(strip);
+      if (!rel || /(^|\/)(\.|__MACOSX)/.test(rel)) continue;
+      await QuestFS.writeBlob(n, rel, entries[i].blob);
+    }
+    return n;
+  }
+  async function importZipFile(f) {
+    const entries = await QuestExport._readZip(await f.arrayBuffer());
+    if (!entries.some(function (e) { return HTML_EXT.test(e.path); })) throw new Error('Im ZIP ist keine .html-Datei.');
+    const n = await importEntries(null, entries.map(function (e) { return { path: e.path, blob: new Blob([e.bytes], { type: QuestFS.mimeOf(e.path) }) }; }));
+    return n;
+  }
+  $('#playFile').onchange = async function (e) {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      let n;
+      if (/\.zip$/i.test(f.name)) n = await importZipFile(f);
+      else { n = await QuestFS.create(f.name.replace(/\.[^.]+$/, '')); await QuestFS.writeText(n, 'index.html', await f.text()); }
+      toast('Projekt „' + n + '“ importiert', 'ok'); openProject(n);
+    } catch (err) { toast(err.message || 'Import ging nicht', 'bad', 4000); }
+  };
+  $('#playDir').onchange = async function (e) {
+    const list = Array.prototype.slice.call(e.target.files || []); e.target.value = ''; if (!list.length) return;
+    try {
+      const n = await importEntries(null, list.map(function (f) { return { path: f.webkitRelativePath || f.name, blob: f }; }));
+      toast('Projekt „' + n + '“ importiert', 'ok'); openProject(n);
+    } catch (err) { toast(err.message || 'Import ging nicht', 'bad', 4000); }
+  };
+
+  // ----- Startbildschirm / Projektübersicht -----
+  function openHub() {
+    hubOpen = true;
+    $('#hubOverlay').hidden = false;
+    renderHub($('#hubStart'), true);
+  }
+  function closeHub() { if (!hubOpen) return; hubOpen = false; $('#hubOverlay').hidden = true; }
+  async function renderHub(host, startup) {
+    await fsReady;
+    const st = fsStatus || {};
+    const name = S.name ? S.name.split(' ')[0] : '';
+    const next = nextOpenLevel(), lv = BY_ID[next], d = doneCount(S);
+    let h = '<div class="hub-top">' + (startup ? '<img class="hub-logo" src="img/logo.svg" alt="HTML-Quest"><button class="icon-btn hub-close" id="hubClose" type="button" title="Schließen" aria-label="Schließen">' + ic('close') + '</button>' : '') +
+      '<h1>' + (name ? 'Hallo ' + escapeHtml(name) + '!' : 'Willkommen!') + '</h1><p>Woran arbeitest du heute?</p></div>';
+    h += '<div class="hub-actions">' +
+      '<form class="hub-card hub-new" id="hubNewForm" autocomplete="off"><div class="hub-card-head">' + ic('plus') + '<b>Neues Projekt</b></div>' +
+      '<label class="hub-field"><span>Name</span><input id="hubNewName" placeholder="z. B. Meine Website" maxlength="60" spellcheck="false"></label>' +
+      '<div class="hub-tpls" role="radiogroup" aria-label="Vorlage">' + TEMPLATES.map(function (t, i) { return '<label class="hub-tpl"><input type="radio" name="tpl" value="' + i + '"' + (i === 0 ? ' checked' : '') + '><span>' + escapeHtml(t.name) + '</span></label>'; }).join('') + '</div>' +
+      '<button class="btn primary" type="submit">' + ic('folder') + 'Projekt erstellen</button></form>' +
+      '<div class="hub-card hub-learn"><div class="hub-card-head">' + ic('map') + '<b>Weiterlernen</b></div>' +
+      '<p class="hub-lv">' + (d >= TOTAL ? 'Alle 100 Level geschafft!' : 'Level ' + next + ': ' + escapeHtml(lv ? lv.title : '')) + '</p>' +
+      '<div class="hub-prog"><i style="width:' + Math.round(d / TOTAL * 100) + '%"></i></div><p class="hub-sub">' + d + ' von ' + TOTAL + ' Leveln · dein Level-Code wird automatisch gespeichert</p>' +
+      '<button class="btn" type="button" id="hubLearn">' + ic('play') + (d ? 'Weiter mit Level ' + next : 'Mit Level 1 starten') + '</button></div></div>';
+
+    if (st.needs === 'setup') {
+      h += '<div class="hub-box"><h3>' + ic('folder') + 'Wo sollen deine Projekte gespeichert werden?</h3>' +
+        '<p>Am besten in einem <b>echten Ordner</b> auf deinem Computer. Dort liegt jede Website als normaler Ordner mit <code>index.html</code> und deinen Bildern.</p>' +
+        '<div class="hub-box-btns"><button class="btn primary" id="hubUseFolder" type="button">' + ic('folder') + 'Ordner auswählen (empfohlen)</button>' +
+        '<button class="btn ghost" id="hubUseBrowser" type="button">Nur im Browser speichern</button></div>' +
+        '<p class="hub-sub">Tipp: Wähle z. B. „Dokumente“ – HTML-Quest legt darin den Ordner <b>HTML-Quest</b> an.</p></div>';
+    } else if (st.needs === 'permission') {
+      h += '<div class="hub-box"><h3>' + ic('lock') + 'Zugriff auf deinen Ordner „HTML-Quest“</h3><p>Der Browser fragt aus Sicherheitsgründen bei jedem Start einmal nach.</p>' +
+        '<div class="hub-box-btns"><button class="btn primary" id="hubGrant" type="button">' + ic('lock-open') + 'Zugriff erlauben</button><button class="btn ghost" id="hubUseFolder" type="button">Anderen Ordner wählen</button></div></div>';
+    } else if (st.needs === 'root' || !st.ready) {
+      h += '<div class="hub-box bad"><h3>' + ic('alert') + 'Speicherort nicht erreichbar</h3><p><b>' + escapeHtml(QuestFS.label() || '') + '</b><br>' + escapeHtml(st.error || '') + '<br>Ist der USB-Stick oder das Netzlaufwerk verbunden?</p>' +
+        '<div class="hub-box-btns"><button class="btn primary" id="hubRetry" type="button">' + ic('refresh') + 'Nochmal versuchen</button><button class="btn ghost" id="hubChoose" type="button">Anderen Ordner wählen</button></div></div>';
+    } else {
+      let list = [];
+      try { list = await QuestFS.list(); } catch (e) { /* */ }
+      h += '<div class="hub-list-head"><h3>Deine Projekte <span>' + list.length + '</span></h3><div class="hub-list-btns">' +
+        '<button class="btn ghost small" id="hubImport" type="button">' + ic('upload') + 'Importieren</button>' +
+        (QuestFS.has('openFolder') ? '<button class="btn ghost small" id="hubOpenRoot" type="button">' + ic('folder') + 'Ordner öffnen</button>' : '') + '</div></div>';
+      if (list.length) {
+        h += '<div class="hub-grid">' + list.map(function (p) {
+          return '<div class="hub-proj" data-name="' + escapeHtml(p.name) + '" role="button" tabindex="0"><span class="hub-proj-ic">' + ic('folder') + '</span>' +
+            '<span class="hub-proj-txt"><b>' + escapeHtml(p.name) + '</b><small>' + (p.name === S.lastProject ? 'zuletzt geöffnet · ' : '') + relTime(p.mtime) + '</small></span>' +
+            '<button class="icon-btn hub-del" type="button" title="Löschen" aria-label="Projekt löschen">' + ic('trash') + '</button></div>';
+        }).join('') + '</div>';
+      } else h += '<p class="hub-empty">Noch keine Projekte. Leg oben dein erstes an!</p>';
+      h += '<div class="hub-import" id="hubImportBox" hidden><p>Was möchtest du importieren?</p><div class="hub-box-btns">' +
+        '<button class="btn small" id="hubImpDir" type="button">' + ic('folder') + 'Website-Ordner</button><button class="btn small" id="hubImpZip" type="button">' + ic('file') + 'ZIP oder HTML-Datei</button></div></div>';
+      h += '<p class="hub-where">' + ic(QuestFS.kind === 'browser' ? 'globe' : 'folder') + '<span>' +
+        (QuestFS.kind === 'browser' ? 'Deine Projekte liegen <b>im Speicher dieses Browsers</b>. Sichere wichtige Projekte mit „Exportieren“ als ZIP.' : 'Gespeichert in <b>' + escapeHtml(QuestFS.label()) + '</b>') + '</span>' +
+        (QuestFS.has('chooseRoot') && QuestFS.backend.canChooseRoot ? '<button class="mini-btn" id="hubChoose" type="button">Ändern</button>' : '') +
+        (QuestFS.kind === 'browser' && QuestFS.canFolder ? '<button class="mini-btn" id="hubUseFolder" type="button">Echten Ordner benutzen</button>' : '') + '</p>';
+    }
+    host.innerHTML = h;
+
+    const q = function (id) { return host.querySelector('#' + id); };
+    if (q('hubClose')) q('hubClose').onclick = function () { closeHub(); };
+    q('hubLearn').onclick = function () { closeHub(); openLevel(d >= TOTAL ? S.last || 1 : next); showView('level'); };
+    q('hubNewForm').onsubmit = async function (e) {
+      e.preventDefault();
+      if (!fsStatus || !fsStatus.ready) { toast('Wähle zuerst unten aus, wo gespeichert werden soll.', 'bad', 4000); return; }
+      const t = TEMPLATES[+(host.querySelector('input[name="tpl"]:checked') || { value: 0 }).value] || TEMPLATES[0];
+      try {
+        const n = await QuestFS.create(q('hubNewName').value || 'Meine Website');
+        for (const path of Object.keys(t.files)) await QuestFS.writeText(n, path, t.files[path]);
+        S.flags.savedFile = true; save(); awardSilently();
+        toast('Projekt „' + n + '“ erstellt', 'ok');
+        openProject(n, 'index.html');
+      } catch (err) { toast('Projekt konnte nicht erstellt werden: ' + err.message, 'bad', 5000); }
+    };
+    $$('.hub-proj', host).forEach(function (card) {
+      const n = card.dataset.name;
+      card.onclick = function (e) { if (e.target.closest('.hub-del')) return; openProject(n); };
+      card.onkeydown = function (e) { if (e.key === 'Enter') openProject(n); };
+      card.querySelector('.hub-del').onclick = async function () {
+        const msg = QuestFS.backend.trash ? 'Projekt „' + n + '“ in den Papierkorb verschieben?' : 'Projekt „' + n + '“ endgültig löschen? Das kann man nicht rückgängig machen!';
+        if (!confirm(msg)) return;
+        try { await QuestFS.remove(n); if (S.lastProject === n) { S.lastProject = null; save(); } toast('Projekt gelöscht'); renderHub(host, startup); }
+        catch (err) { toast(err.message, 'bad'); }
+      };
+    });
+    if (q('hubImport')) q('hubImport').onclick = async function () {
+      if (QuestFS.has('importFolder')) {
+        // Windows-App: Ordner direkt auswählen; ZIP über die Datei-Auswahl
+        q('hubImportBox').hidden = !q('hubImportBox').hidden; return;
+      }
+      q('hubImportBox').hidden = !q('hubImportBox').hidden;
+    };
+    if (q('hubImpDir')) q('hubImpDir').onclick = async function () {
+      if (QuestFS.has('importFolder')) {
+        try { const n = await QuestFS.importFolder(); if (n) { toast('Projekt „' + n + '“ importiert', 'ok'); openProject(n); } } catch (err) { toast(err.message, 'bad'); }
+      } else $('#playDir').click();
+    };
+    if (q('hubImpZip')) q('hubImpZip').onclick = function () { $('#playFile').click(); };
+    if (q('hubOpenRoot')) q('hubOpenRoot').onclick = function () { QuestFS.openFolder().catch(function (err) { toast(err.message, 'bad'); }); };
+    if (q('hubChoose')) q('hubChoose').onclick = async function () {
+      try { if (await QuestFS.chooseRoot()) { fsStatus = { ready: true }; await afterStorageReady(); renderHub(host, startup); } } catch (err) { if (err && err.name !== 'AbortError') toast(err.message, 'bad'); }
+    };
+    if (q('hubUseFolder')) q('hubUseFolder').onclick = async function () {
+      try { await QuestFS.useFolder(); fsStatus = { ready: true }; await afterStorageReady(); renderHub(host, startup); } catch (err) { if (err && err.name !== 'AbortError') toast(err.message, 'bad'); }
+    };
+    if (q('hubUseBrowser')) q('hubUseBrowser').onclick = async function () { await QuestFS.useBrowser(); fsStatus = { ready: true }; await afterStorageReady(); renderHub(host, startup); };
+    if (q('hubGrant')) q('hubGrant').onclick = async function () {
+      try { if (await QuestFS.grant()) { fsStatus = { ready: true }; await afterStorageReady(); renderHub(host, startup); } else toast('Ohne Zugriff kann HTML-Quest deine Projekte nicht öffnen.', 'bad', 4000); } catch (err) { toast(err.message, 'bad'); }
+    };
+    if (q('hubRetry')) q('hubRetry').onclick = async function () { fsStatus = await QuestFS.init().catch(function (e) { return { ready: false, needs: 'root', error: e.message }; }); if (fsStatus.ready) await afterStorageReady(); renderHub(host, startup); };
+    fillIcons(host);
+  }
+  $('#hubOverlay').addEventListener('click', function (e) { if (e.target.id === 'hubOverlay') closeHub(); });
+
+  // ----- Speicher starten, Spielstand mit dem Ordner abgleichen -----
+  async function afterStorageReady() {
+    // 1) Spielstand: neuere Version gewinnt (z. B. Schul-PC wurde zurückgesetzt)
+    if (QuestFS.backend && QuestFS.backend.persistent) {
+      let text = null; try { text = await QuestFS.loadState(); } catch (e) { /* */ }
+      let p = null; try { p = text && JSON.parse(text); } catch (e) { /* */ }
+      if (p && typeof p.done === 'object' && (p.savedAt || 0) > (S.savedAt || 0)) {
+        S = Object.assign(defaultState(), p); S.settings = Object.assign(defaultState().settings, p.settings || {}); S.flags = p.flags || {};
+        try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* */ }
+        currentLevel = null; applyTheme(); renderHeader(); if (currentView === 'map') renderMap();
+        toast('Dein Spielstand wurde aus dem HTML-Quest-Ordner geladen', 'ok', 3500);
+      } else stateToFolder();
+    }
+    // 2) alte Spielwiese einmalig als Projekt übernehmen
+    if (S.playground && !S.flags.playMigrated) {
+      try { const n = await QuestFS.create('Spielwiese'); await QuestFS.writeText(n, 'index.html', S.playground); S.flags.playMigrated = true; save(); } catch (e) { /* */ }
+    }
+  }
+  function stateToFolder() {
+    if (!fsStatus || !fsStatus.ready || !QuestFS.backend || !QuestFS.backend.persistent) return;
+    clearTimeout(stateToFolder.t);
+    stateToFolder.t = setTimeout(function () { QuestFS.saveState(JSON.stringify(S, null, 1)).catch(function () { /* */ }); }, 700);
+  }
+  const fsReady = QuestFS.init().then(function (r) { fsStatus = r; }).catch(function (e) { fsStatus = { ready: false, needs: 'setup', error: e.message }; })
+    .then(function () { return fsStatus.ready ? afterStorageReady() : null; });
 
   // ---------- Befehle ----------
   function renderReference(host, inDrawer) {
@@ -699,8 +1231,7 @@
   function insertIntoEditor(code) {
     // In der Level-Ansicht → Level-Editor, sonst Spielwiese
     let cm;
-    if (drawerOpen && currentView === 'level') cm = levelCM;
-    else { if (currentView !== 'play') showView('play'); initPlayground(); cm = playCM; }
+    cm = activeEditor(); if (!cm) return;
     closeDrawer();
     cm.replaceSelection(code + '\n');
     S.flags.copiedRef = true; save(); awardSilently();
@@ -721,19 +1252,20 @@
   $('#drawerClose').onclick = closeDrawer;
   $('#drawerBackdrop').onclick = function () { closeDrawer(); closeImgDrawer(); };
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { if ($('#saveModal').classList.contains('open')) closeSaveDialog(); else if ($('#modal').classList.contains('open')) closeModal(); else if (drawerOpen) closeDrawer(); else if (imgDrawerOpen) closeImgDrawer(); }
+    if (e.key === 'Escape') { if ($('#fileModal').classList.contains('open')) closeFileModal(); else if ($('#saveModal').classList.contains('open')) closeSaveDialog(); else if (hubOpen) closeHub(); else if ($('#modal').classList.contains('open')) closeModal(); else if (drawerOpen) closeDrawer(); else if (imgDrawerOpen) closeImgDrawer(); }
     if (e.key === 'F1') { e.preventDefault(); openDrawer(); }
   });
 
   // ---------- Bilder ----------
   function activeEditor() {
-    if (currentView === 'play' && playCM) return playCM;
     if (currentView === 'level') return levelCM;
-    showView('play'); initPlayground(); return playCM;
+    if (P) { if (currentView !== 'play') showView('play'); return playCM; }
+    if (currentView === 'play') { toast('Öffne oder erstelle zuerst ein Projekt', 'bad', 3500); return null; }
+    showView('level'); return levelCM;
   }
   function imgCode(src, alt) { return '<img src="' + src + '" alt="' + String(alt).replace(/"/g, '') + '">'; }
   function insertImage(src, alt) {
-    const cm = activeEditor();
+    const cm = activeEditor(); if (!cm) return;
     closeImgDrawer();
     cm.replaceSelection(imgCode(src, alt));
     setTimeout(function () { cm.focus(); }, 50);
@@ -742,17 +1274,37 @@
   async function addImageFiles(files, cm) {
     const list = Array.prototype.filter.call(files || [], function (f) { return f && /^image\//.test(f.type); });
     if (!list.length) { toast('Das ist leider keine Bilddatei (erlaubt: jpg, png, gif, webp, svg).', 'bad'); return; }
+    if (P && (cm === playCM || (!cm && currentView === 'play'))) return addProjectImages(list, cm);
     for (const f of list) {
       try {
         const name = await QuestImages.add(f, f.name && f.name !== 'image.png' ? f.name : 'bild.' + ((f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')));
         S.flags.uploadedImage = true; save(); awardSilently();
-        if (cm) { cm.replaceSelection(imgCode('meine-bilder/' + name, QuestImages.altFromName(name)) + '\n'); cm.focus(); toast('Bild „' + name + '“ gespeichert und eingefügt', 'ok'); }
+        if (cm) { cm.replaceSelection(imgCode(name, QuestImages.altFromName(name)) + '\n'); cm.focus(); toast('Bild „' + name + '“ gespeichert und eingefügt', 'ok'); }
         else toast('Bild „' + name + '“ gespeichert', 'ok');
       } catch (err) { toast(err.message || 'Bild konnte nicht gespeichert werden', 'bad'); }
     }
     if (imgDrawerOpen) renderImgDrawer();
     if (levelCM) updateLevelPreview();
     if (playCM) updatePlayPreview();
+  }
+  async function addProjectImages(list, cm) {
+    for (const f of list) {
+      if (f.size > 25 * 1024 * 1024) { toast('„' + f.name + '“ ist zu groß (max. 25 MB).', 'bad'); continue; }
+      let base = QuestImages.normName(f.name && f.name !== 'image.png' ? f.name : 'bild.' + ((f.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg')));
+      base = base.replace(/^[-.]+/, '') || 'bild.png';
+      if (!/\.[a-z0-9]{2,5}$/.test(base)) base += '.' + ((f.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg'));
+      let name = base, i = 2;
+      while (findProjectFile(name)) { name = base.replace(/(\.[a-z0-9]+)$/, '-' + i + '$1'); i++; }
+      try {
+        const mt = await QuestFS.writeBlob(P.name, name, f);
+        P.files.push({ path: name, size: f.size, mtime: mt || Date.now() });
+        P.urls[name] = URL.createObjectURL(f); P.loaded[name] = mt;
+        S.flags.uploadedImage = true; save(); awardSilently();
+        if (cm) { cm.replaceSelection(imgCode(name, QuestImages.altFromName(name)) + '\n'); cm.focus(); toast('„' + name + '“ liegt jetzt in deinem Projektordner und ist eingefügt', 'ok', 3500); }
+        else toast('„' + name + '“ liegt jetzt in deinem Projektordner', 'ok');
+      } catch (err) { toast('Bild konnte nicht gespeichert werden: ' + err.message, 'bad', 4000); }
+    }
+    renderImgDrawerIfOpen(); updatePlayPreview();
   }
   function hookEditorImages(cm) {
     cm.getWrapperElement().addEventListener('paste', function (e) {
@@ -780,7 +1332,27 @@
   function renderImgDrawer() {
     const host = $('#imgDrawerBody');
     const mine = window.QuestImages ? QuestImages.list() : [];
+    const inProject = !!(P && currentView === 'play');
     let h = '<div class="img-scroll">';
+    if (inProject) {
+      const imgs = P.files.filter(function (f) { return /\.(png|jpe?g|gif|webp|svg|bmp|avif|ico)$/i.test(f.path); }).sort(function (a, b) { return a.path.localeCompare(b.path); });
+      h += '<section class="img-section"><h4 class="img-section-title">' + ic('folder') + '<span>Bilder in „' + escapeHtml(P.name) + '“</span></h4>' +
+        '<div class="img-drop" id="imgDrop" tabindex="0" role="button" aria-label="Bild hinzufügen">' + ic('image') +
+        '<b>Bild hinzufügen</b><span class="img-drop-hint">Klicken, Datei hierher ziehen oder ein Bild kopieren und im Code-Editor <kbd>Strg</kbd>+<kbd>V</kbd> drücken. Das Bild wird als echte Datei in deinen Projektordner kopiert.</span></div>' +
+        '<input type="file" id="imgFile" accept="image/*" multiple hidden>' +
+        '<div class="img-proj-btns">' + (QuestFS.has('openFolder') ? '<button class="btn small" id="imgOpenFolder" type="button">' + ic('folder') + 'Projektordner öffnen</button>' : '') +
+        '<button class="btn ghost small" id="imgRefresh" type="button">' + ic('refresh') + 'Aktualisieren</button></div>' +
+        (QuestFS.kind !== 'browser' ? '<p class="img-empty">Du kannst Bilder auch direkt in den Ordner <b>' + escapeHtml(projectLabel(P.name)) + '</b> kopieren – sie erscheinen dann hier.</p>' : '');
+      if (imgs.length) {
+        h += '<div class="img-grid">' + imgs.map(function (m) {
+          return '<div class="img-card" data-name="' + escapeHtml(m.path) + '" data-proj="1"><div class="img-thumb"><img src="' + (P.urls[m.path] || '') + '" alt=""></div>' +
+            '<div class="img-name" title="' + escapeHtml(m.path) + '">' + escapeHtml(m.path) + '<small>' + bytes(m.size) + '</small></div>' +
+            '<div class="img-actions"><button class="mini-btn" data-a="ins">' + ic('plus') + 'Einfügen</button><button class="mini-btn" data-a="copy">' + ic('copy') + 'Code</button>' +
+            '<button class="mini-btn" data-a="del" aria-label="Löschen" title="Löschen">' + ic('trash') + '</button></div></div>';
+        }).join('') + '</div>';
+      } else h += '<p class="img-empty">Noch keine Bilder in diesem Projekt. So benutzt du eins später: <code>&lt;img src="foto.jpg" alt="…"&gt;</code></p>';
+      h += '</section>';
+    } else {
     h += '<section class="img-section"><h4 class="img-section-title">' + ic('upload') + '<span>Eigene Bilder</span></h4>' +
       '<div class="img-drop" id="imgDrop" tabindex="0" role="button" aria-label="Bild hochladen">' + ic('image') +
       '<b>Bild hochladen</b><span class="img-drop-hint">Klicken, Datei hierher ziehen oder ein Bild kopieren und im Code-Editor <kbd>Strg</kbd>+<kbd>V</kbd> drücken. Erlaubt: JPG, PNG, GIF, WEBP, SVG.</span></div>' +
@@ -788,12 +1360,14 @@
     if (mine.length) {
       h += '<div class="img-grid">' + mine.map(function (m) {
         return '<div class="img-card" data-name="' + escapeHtml(m.name) + '"><div class="img-thumb"><img src="' + QuestImages.url(m.name) + '" alt=""></div>' +
-          '<div class="img-name" title="meine-bilder/' + escapeHtml(m.name) + '">meine-bilder/' + escapeHtml(m.name) + '<small>' + bytes(m.size) + '</small></div>' +
+          '<div class="img-name" title="' + escapeHtml(m.name) + '">' + escapeHtml(m.name) + '<small>' + bytes(m.size) + '</small></div>' +
           '<div class="img-actions"><button class="mini-btn" data-a="ins">' + ic('plus') + 'Einfügen</button><button class="mini-btn" data-a="copy">' + ic('copy') + 'Code</button>' +
           '<button class="mini-btn" data-a="del" aria-label="Löschen" title="Löschen">' + ic('trash') + '</button></div></div>';
       }).join('') + '</div>';
-    } else h += '<p class="img-empty">Noch keine eigenen Bilder. Lade eins hoch – es ist dann im Code unter <code>meine-bilder/name.jpg</code> erreichbar.</p>';
+    } else h += '<p class="img-empty">Noch keine eigenen Bilder. Lade eins hoch – dann schreibst du wie bei einer echten Website einfach den Dateinamen: <code>&lt;img src="urlaub.jpg"&gt;</code></p>';
+    if (mine.length) h += '<p class="img-empty">So benutzt du sie – wie bei einer echten Website: <code>&lt;img src="' + escapeHtml(mine[0].name) + '"&gt;</code></p>';
     h += '</section>';
+    }
     h += '<section class="img-section"><h4 class="img-section-title">' + ic('folder') + '<span>Mitgelieferte Bilder &amp; GIFs</span></h4><div class="img-grid">' +
       QuestImages.BUILTIN.map(function (b) {
         return '<div class="img-card" data-file="' + b.file + '" data-alt="' + escapeHtml(b.alt) + '"><div class="img-thumb"><img src="' + b.file + '" alt=""></div>' +
@@ -816,18 +1390,27 @@
     drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
     drop.addEventListener('drop', function (e) { e.preventDefault(); e.stopPropagation(); drop.classList.remove('over'); addImageFiles(e.dataTransfer.files, null); });
     $$('.img-card', host).forEach(function (card) {
-      const src = card.dataset.file || ('meine-bilder/' + card.dataset.name);
+      const src = card.dataset.file || card.dataset.name;
       const alt = card.dataset.alt || QuestImages.altFromName(card.dataset.name || '');
       card.querySelector('[data-a="ins"]').onclick = function () { insertImage(src, alt); };
       card.querySelector('[data-a="copy"]').onclick = function () { copyText(imgCode(src, alt)); };
       const del = card.querySelector('[data-a="del"]');
       if (del) del.onclick = async function () {
+        if (card.dataset.proj) {
+          const n = card.dataset.name;
+          if (!confirm('„' + n + '“ aus dem Projektordner ' + (QuestFS.backend.trash ? 'in den Papierkorb verschieben?' : 'löschen?'))) return;
+          try { await QuestFS.remove(P.name, n); P.files = P.files.filter(function (f) { return f.path !== n; }); if (P.urls[n]) { URL.revokeObjectURL(P.urls[n]); delete P.urls[n]; } renderImgDrawer(); updatePlayPreview(); toast('Bild gelöscht'); }
+          catch (err) { toast(err.message, 'bad'); }
+          return;
+        }
         if (!confirm('Bild „' + card.dataset.name + '“ löschen? Seiten, die es benutzen, zeigen es dann nicht mehr an.')) return;
         await QuestImages.remove(card.dataset.name); renderImgDrawer(); toast('Bild gelöscht');
       };
     });
+    if ($('#imgOpenFolder')) $('#imgOpenFolder').onclick = function () { if (P) QuestFS.openFolder(P.name).catch(function (err) { toast(err.message, 'bad'); }); };
+    if ($('#imgRefresh')) $('#imgRefresh').onclick = function () { refreshProject().then(function () { renderImgDrawer(); }); };
     $('#imgUrlTpl').onclick = function () {
-      const cm = activeEditor(); closeImgDrawer();
+      const cm = activeEditor(); if (!cm) return; closeImgDrawer();
       cm.replaceSelection('<img src="https://HIER-DIE-BILDADRESSE-EINFUEGEN" alt="Beschreibung des Bildes">');
       setTimeout(function () { cm.focus(); }, 50);
     };
@@ -899,8 +1482,14 @@
     };
   }
 
+  // Rahmen der App dürfen nie verrutschen (Browser scrollt sonst beim Fokussieren mancher Felder)
+  ['#app', '.body', '.main', '#view-level', '#view-play', '.proj-open', '.level-layout'].forEach(function (sel) {
+    $$(sel).forEach(function (el) { el.addEventListener('scroll', function () { if (el.scrollLeft || el.scrollTop) { el.scrollLeft = 0; el.scrollTop = 0; } }); });
+  });
+
   // ---------- Start ----------
   fillIcons(document);
+  openHub();
   if (window.QuestImages) QuestImages.ready.then(function () { if (currentLevel) writePreview($('#levelPreview'), levelCM.getValue()); });
   applyTheme();
   renderHeader();
@@ -912,7 +1501,7 @@
   function isPhone() { return window.matchMedia('(max-width: 700px)').matches; }
   $$('.mtab').forEach(function (b) {
     b.addEventListener('click', function () {
-      const view = b.closest('.view'); view.dataset.mtab = b.dataset.mtab;
+      const view = b.closest('[data-mtab]'); view.dataset.mtab = b.dataset.mtab;
       if (b.dataset.mtab === 'task') $('#mtabDot').hidden = true;
       setTimeout(function () { [levelCM, playCM].forEach(function (cm) { if (cm) cm.refresh(); }); }, 20);
     });

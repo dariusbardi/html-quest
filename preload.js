@@ -14,3 +14,15 @@ contextBridge.exposeInMainWorld('questApp', {
   openExternal: (url) => ipcRenderer.send('open-external', url),
   onMaximized: (cb) => ipcRenderer.on('win:maximized', (e, m) => cb(!!m))
 });
+
+// Echte Projekt-Ordner (siehe fsbridge.js). Jede Funktion liefert ein Promise.
+const call = (name) => (...args) => ipcRenderer.invoke('fs:' + name, ...args).then((r) => {
+  if (!r || !r.ok) throw new Error((r && r.error) || 'Fehler beim Zugriff auf den Ordner');
+  return r.value;
+});
+contextBridge.exposeInMainWorld('questFS', {
+  info: call('info'), chooseRoot: call('chooseRoot'), list: call('list'), create: call('create'),
+  files: call('files'), read: call('read'), write: call('write'), stat: call('stat'), remove: call('remove'),
+  rename: call('rename'), openFolder: call('openFolder'), importFolder: call('importFolder'),
+  loadState: call('loadState'), saveState: call('saveState')
+});

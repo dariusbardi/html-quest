@@ -55,8 +55,8 @@
         <button class="nav-btn" data-view="level" id="navLevel" type="button" title="Aktuelles Level">
           <span class="ic" data-ic="code"></span><span class="nav-lbl">Level</span>
         </button>
-        <button class="nav-btn" data-view="play" type="button" title="Spielwiese">
-          <span class="ic" data-ic="playground"></span><span class="nav-lbl">Spielwiese</span>
+        <button class="nav-btn" data-view="play" type="button" title="Deine Projekte">
+          <span class="ic" data-ic="folder"></span><span class="nav-lbl">Projekte</span>
         </button>
         <button class="nav-btn" data-view="ref" type="button" title="Befehle">
           <span class="ic" data-ic="book"></span><span class="nav-lbl">Befehle</span>
@@ -165,39 +165,46 @@
           </div>
         </section>
 
-        <!-- Spielwiese -->
-        <section class="view view-play" id="view-play" data-mtab="code">
-          <div class="play-head">
-            <div>
-              <h2>Spielwiese</h2>
-              <p>Hier kannst du frei ausprobieren. Alles wird automatisch gespeichert.</p>
+        <!-- Projekte (echte Website-Ordner) -->
+        <section class="view view-play" id="view-play">
+          <div class="proj-hub-host" id="projHubHost"></div>
+          <div class="proj-open" id="projOpen" data-mtab="code">
+            <div class="play-head">
+              <div class="proj-title">
+                <button class="icon-btn" id="projBack" type="button" title="Alle Projekte" aria-label="Alle Projekte"><span class="ic" data-ic="chevron-left"></span></button>
+                <div class="proj-title-text">
+                  <h2 id="projName" title="Klicken zum Umbenennen">Projekt</h2>
+                  <p class="proj-meta"><span class="ic" data-ic="folder"></span><span id="projPath"></span><span class="save-state" id="saveState"></span></p>
+                </div>
+              </div>
+              <div class="play-actions">
+                <button class="btn ghost" id="playImg" type="button"><span class="ic" data-ic="image"></span>Bilder</button>
+                <button class="btn ghost" id="playRef" type="button"><span class="ic" data-ic="book"></span>Befehle</button>
+                <button class="btn ghost" id="projFolder" type="button" title="Projektordner im Explorer öffnen"><span class="ic" data-ic="folder"></span>Ordner öffnen</button>
+                <button class="btn primary" id="playSave" type="button" title="Als ZIP oder einzelne HTML-Datei herunterladen, z. B. zum Abgeben"><span class="ic" data-ic="download"></span>Exportieren</button>
+              </div>
             </div>
-            <div class="play-actions">
-              <select id="templateSelect" class="select" aria-label="Vorlage laden">
-                <option value="">Vorlage laden …</option>
-              </select>
-              <button class="btn ghost" id="playImg" type="button"><span class="ic" data-ic="image"></span>Bilder</button>
-              <button class="btn ghost" id="playRef" type="button"><span class="ic" data-ic="book"></span>Befehle</button>
-              <button class="btn ghost" id="playOpen" type="button"><span class="ic" data-ic="folder"></span>Öffnen</button>
-              <button class="btn primary" id="playSave" type="button"><span class="ic" data-ic="save"></span>Speichern …</button>
-              <input type="file" id="playFile" accept=".html,.htm,.txt,.zip" hidden>
+            <div class="mtabs" role="tablist" aria-label="Ansicht">
+              <button class="mtab" type="button" data-mtab="code"><span class="ic" data-ic="code"></span>Code</button>
+              <button class="mtab" type="button" data-mtab="preview"><span class="ic" data-ic="eye"></span>Vorschau</button>
+            </div>
+            <div class="workspace play-ws">
+              <div class="pane editor-pane">
+                <div class="pane-head">
+                  <div class="pane-title"><span class="ic" data-ic="file"></span><select class="file-select" id="fileSelect" aria-label="Datei wählen"></select></div>
+                  <div class="pane-actions"><button class="btn ghost small" id="newFileBtn" type="button" title="Neue Seite oder CSS-Datei anlegen"><span class="ic" data-ic="plus"></span><span class="btn-lbl">Neue Datei</span></button></div>
+                </div>
+                <div class="editor-host" id="playEditor"></div>
+              </div>
+              <div class="splitter" id="playSplitter"></div>
+              <div class="pane preview-pane">
+                <div class="pane-head"><div class="pane-title"><div class="urlbar"><span class="ic" data-ic="globe"></span><span id="playUrl">index.html</span></div></div><div class="pane-actions"><span class="live"><i></i>Live</span></div></div>
+                <iframe class="preview" id="playPreview" title="Vorschau deines Projekts" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"></iframe>
+              </div>
             </div>
           </div>
-          <div class="mtabs" role="tablist" aria-label="Ansicht">
-            <button class="mtab" type="button" data-mtab="code"><span class="ic" data-ic="code"></span>Code</button>
-            <button class="mtab" type="button" data-mtab="preview"><span class="ic" data-ic="eye"></span>Vorschau</button>
-          </div>
-          <div class="workspace play-ws">
-            <div class="pane editor-pane">
-              <div class="pane-head"><div class="pane-title"><span class="ic" data-ic="code"></span><span class="fname">spielwiese.html</span></div></div>
-              <div class="editor-host" id="playEditor"></div>
-            </div>
-            <div class="splitter" id="playSplitter"></div>
-            <div class="pane preview-pane">
-              <div class="pane-head"><div class="pane-title"><div class="urlbar"><span class="ic" data-ic="globe"></span>spielwiese.html</div></div><div class="pane-actions"><span class="live"><i></i>Live</span></div></div>
-              <iframe class="preview" id="playPreview" title="Vorschau Spielwiese" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"></iframe>
-            </div>
-          </div>
+          <input type="file" id="playFile" accept=".zip,.html,.htm" hidden>
+          <input type="file" id="playDir" webkitdirectory multiple hidden>
         </section>
 
         <!-- Befehle -->
@@ -233,12 +240,26 @@
 
     <!-- Erfolgs-Fenster -->
     <!-- Speichern-Dialog -->
+    <div class="hub-overlay" id="hubOverlay" hidden><div class="hub-scroll"><div class="hub" id="hubStart"></div></div></div>
+
     <div class="update-bar" id="updateBar" hidden><span>Es gibt eine neue Version von HTML-Quest.</span><button class="btn primary small" id="updateBtn" type="button">Neu laden</button></div>
+
+    <div class="modal-backdrop" id="fileModal">
+      <div class="modal save-modal" role="dialog" aria-modal="true" aria-labelledby="fileTitle">
+        <h2 id="fileTitle">Neue Datei</h2>
+        <p>Was möchtest du anlegen?</p>
+        <div class="save-opts">
+          <button class="save-opt" id="newPage" type="button"><span class="ic" data-ic="file"></span><span class="save-opt-text"><b>Neue Seite (.html)</b><small>Eine weitere Seite deiner Website, z. B. <code>ueber-mich.html</code>. Verlinken mit <code>&lt;a href="ueber-mich.html"&gt;</code>.</small></span></button>
+          <button class="save-opt" id="newCss" type="button"><span class="ic" data-ic="cat-css"></span><span class="save-opt-text"><b>CSS-Datei (style.css)</b><small>Das Aussehen für alle Seiten an einer Stelle. Einbinden mit <code>&lt;link rel="stylesheet" href="style.css"&gt;</code>.</small></span></button>
+        </div>
+        <div class="modal-actions"><button class="btn ghost" id="fileCancel" type="button">Abbrechen</button></div>
+      </div>
+    </div>
 
     <div class="modal-backdrop" id="saveModal">
       <div class="modal save-modal" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
-        <h2 id="saveTitle">Website speichern</h2>
-        <p class="save-sub">Wie möchtest du deine Website speichern?</p>
+        <h2 id="saveTitle">Website exportieren</h2>
+        <p class="save-sub">Deine Arbeit ist schon automatisch gespeichert. Hier lädst du eine Kopie herunter, z. B. zum Abgeben.</p>
         <div class="save-opts">
           <button class="save-opt" id="saveAsHtml" type="button">
             <span class="ic" data-ic="download"></span>
@@ -246,7 +267,7 @@
           </button>
           <button class="save-opt" id="saveAsZip" type="button">
             <span class="ic" data-ic="folder"></span>
-            <span class="save-opt-text"><b>Als Projekt-Ordner (ZIP)</b><small><code>index.html</code> + Ordner <code>bilder/</code> und <code>meine-bilder/</code> – aufgebaut wie eine echte Website. Kann später hier wieder geöffnet werden.</small></span>
+            <span class="save-opt-text"><b>Als Projekt-Ordner (ZIP)</b><small><code>index.html</code> + alle Bilder genau da, wo dein Code sie sucht (z. B. <code>katze.png</code> direkt daneben) – wie eine echte Website. Kann später hier wieder geöffnet werden.</small></span>
           </button>
         </div>
         <div class="modal-actions"><button class="btn ghost" id="saveCancel" type="button">Abbrechen</button></div>
@@ -288,6 +309,7 @@
   <script src="js/images.js"></script>
   <script src="js/bilder-data.js"></script>
   <script src="js/export.js"></script>
+  <script src="js/projectfs.js"></script>
   <script src="js/checker.js"></script>
   <script src="js/reference.js"></script>
   <script src="levels/levels-01.js"></script>

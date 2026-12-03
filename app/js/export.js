@@ -1,12 +1,13 @@
 /* HTML-Quest – Website speichern & öffnen
  *  - Als HTML-Datei: eine einzige .html, alle Bilder aus der App werden eingebettet
  *    (funktioniert überall, auch offline, per Doppelklick im Browser).
- *  - Als Projekt-Ordner (.zip): index.html + Ordner bilder/ und meine-bilder/ –
- *    so wie eine echte Website aufgebaut ist. Kann in der App wieder geöffnet werden.
+ *  - Als Projekt-Ordner (.zip): index.html + alle Bilder genau dort, wo der Code sie
+ *    erwartet (src="katze.png" -> katze.png neben index.html) – wie eine echte Website.
+ *    Kann in der App wieder geöffnet werden.
  */
 (function () {
   'use strict';
-  const LOCAL_RE = /(bilder|meine-bilder)\/([A-Za-z0-9._-]+)/g;
+  const IMG_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 
   // ---------- Hilfen ----------
   function dataUrlToBytes(dataUrl) {
@@ -18,23 +19,35 @@
   function blobToDataUrl(blob) {
     return new Promise(function (res) { const r = new FileReader(); r.onload = function () { res(r.result); }; r.readAsDataURL(blob); });
   }
-  async function localImage(folder, name) {
-    // liefert { dataUrl, bytes } oder null
-    if (folder === 'bilder') {
-      const d = window.BILDER_DATA && window.BILDER_DATA['bilder/' + name];
+  async function bytesOf(ref) {
+    // ref: { builtin: 'bilder/x.svg' } oder { mine: 'x.png' } -> { dataUrl, bytes } oder null
+    if (ref.builtin) {
+      const d = window.BILDER_DATA && window.BILDER_DATA[ref.builtin];
       return d ? { dataUrl: d, bytes: dataUrlToBytes(d) } : null;
     }
-    if (folder === 'meine-bilder' && window.QuestImages) {
-      const blob = await QuestImages.getBlob(name);
-      if (!blob) return null;
-      return { dataUrl: await blobToDataUrl(blob), bytes: new Uint8Array(await blob.arrayBuffer()) };
-    }
-    return null;
+    const blob = window.QuestImages && await QuestImages.getBlob(ref.mine);
+    if (!blob) return null;
+    return { dataUrl: await blobToDataUrl(blob), bytes: new Uint8Array(await blob.arrayBuffer()) };
   }
+  function cleanPath(v) {
+    let p = String(v).trim().split(/[?#]/)[0].replace(/\\/g, '/');
+    try { p = decodeURIComponent(p); } catch (e) {}
+    p = p.replace(/^(\.\/)+/, '');
+    if (!p || /(^|\/)\.\.(\/|$)/.test(p)) return null; // "../" passt nicht in den Projekt-Ordner
+    return p;
+  }
+  // Alle lokalen Bilder im Code: { value, path, ref } bzw. fehlende Bilddateien
   function usedLocalImages(code) {
-    const found = {};
-    String(code).replace(LOCAL_RE, function (m, folder, name) { found[folder + '/' + name] = { folder: folder, name: name }; return m; });
-    return Object.values(found);
+    const found = {}, missing = {};
+    if (!window.QuestImages) return { list: [], missing: [] };
+    QuestImages.mapPaths(code, function (v) {
+      if (!QuestImages.isLocal(v)) return null;
+      const b = QuestImages.builtinOf(v), m = b ? null : QuestImages.find(v);
+      if (b || m) found[v] = { value: v, path: cleanPath(v), ref: b ? { builtin: b } : { mine: m } };
+      else if (IMG_EXT.test(String(v).split(/[?#]/)[0])) missing[v.trim()] = 1;
+      return null;
+    });
+    return { list: Object.values(found), missing: Object.keys(missing) };
   }
   function download(name, data, type) {
     const blob = data instanceof Blob ? data : new Blob([data], { type: type });
@@ -45,14 +58,10 @@
 
   // ---------- Als eine HTML-Datei ----------
   async function toSingleHtml(code) {
-    const imgs = usedLocalImages(code);
-    const map = {}; const missing = [];
-    for (const im of imgs) {
-      const r = await localImage(im.folder, im.name);
-      if (r) map[im.folder + '/' + im.name] = r.dataUrl; else missing.push(im.folder + '/' + im.name);
-    }
-    const out = String(code).replace(LOCAL_RE, function (m) { return map[m] || m; });
-    return { html: out, embedded: Object.keys(map).length, missing: missing };
+    const used = usedLocalImages(code), map = {};
+    for (const im of used.list) { const r = await bytesOf(im.ref); if (r) map[im.value] = r.dataUrl; else used.missing.push(im.value); }
+    const out = QuestImages.mapPaths(code, function (v) { return map[v] || null; });
+    return { html: out, embedded: Object.keys(map).length, missing: used.missing };
   }
 
   // ---------- ZIP schreiben (ohne Kompression, "stored") ----------
@@ -90,13 +99,19 @@
 
   async function toProjectZip(code, folderName) {
     const root = (folderName || 'meine-website').replace(/[^A-Za-z0-9._-]+/g, '-') + '/';
-    const files = [{ path: root + 'index.html', bytes: new TextEncoder().encode(code) }];
-    const missing = [];
-    for (const im of usedLocalImages(code)) {
-      const r = await localImage(im.folder, im.name);
-      if (r) files.push({ path: root + im.folder + '/' + im.name, bytes: r.bytes }); else missing.push(im.folder + '/' + im.name);
+    const used = usedLocalImages(code), files = [], written = {}, rewrite = {};
+    for (const im of used.list) {
+      const r = await bytesOf(im.ref);
+      if (!r) { used.missing.push(im.value); continue; }
+      let path = im.path;
+      if (!path) { // z. B. "../bild.png": Bild neben index.html legen und Pfad anpassen
+        path = im.ref.builtin || im.ref.mine; rewrite[im.value] = path;
+      }
+      if (!written[path]) { written[path] = 1; files.push({ path: root + path, bytes: r.bytes }); }
     }
-    return { blob: makeZip(files), count: files.length - 1, missing: missing };
+    const html = Object.keys(rewrite).length ? QuestImages.mapPaths(code, function (v) { return rewrite[v] || null; }) : code;
+    files.unshift({ path: root + 'index.html', bytes: new TextEncoder().encode(html) });
+    return { blob: makeZip(files), count: files.length - 1, missing: used.missing };
   }
 
   // ---------- ZIP lesen (stored + deflate) ----------
@@ -143,14 +158,12 @@
     let code = new TextDecoder().decode(main.bytes);
     let imported = 0;
     for (const e of entries) {
-      if (!e.path.startsWith(base)) continue;
-      const rel = e.path.slice(base.length);
-      const m = /^meine-bilder\/([^/]+)$/.exec(rel);
-      const ext = (rel.split('.').pop() || '').toLowerCase();
-      if (!m || !MIME[ext] || !window.QuestImages) continue;
-      if (QuestImages.url(m[1])) continue; // gibt es schon
-      const name = await QuestImages.add(new Blob([e.bytes], { type: MIME[ext] }), m[1]);
-      if (name !== m[1]) code = code.split('meine-bilder/' + m[1]).join('meine-bilder/' + name);
+      if (!e.path.startsWith(base) || !window.QuestImages) continue;
+      const rel = e.path.slice(base.length), file = rel.split('/').pop();
+      const ext = (file.split('.').pop() || '').toLowerCase();
+      if (!MIME[ext] || QuestImages.builtinOf(rel)) continue;     // keine Bilddatei / mitgeliefertes Bild
+      if (QuestImages.find(file)) continue;                      // gibt es schon
+      await QuestImages.add(new Blob([e.bytes], { type: MIME[ext] }), file);
       imported++;
     }
     return { code: code, imported: imported, name: main.path };

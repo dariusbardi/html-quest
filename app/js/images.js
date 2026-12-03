@@ -89,9 +89,48 @@
   function list() { return metas.slice().sort(function (a, b) { return b.added - a.added; }); }
   function url(name) { return urls[name] || null; }
 
-  // meine-bilder/xyz.png -> blob:URL (nur für die Vorschau; der Code selbst bleibt unverändert)
+  // ---- Pfade im Code wie bei einer echten Website ----
+  // "katze.png", "./katze.png", "fotos/katze.png" oder (alt) "meine-bilder/katze.png"
+  // finden alle das hochgeladene Bild "katze.png".
+  function normName(n) {
+    return String(n || '').toLowerCase()
+      .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+      .replace(/\s+/g, '-').replace(/[^a-z0-9._-]/g, '').replace(/-+/g, '-');
+  }
+  function isLocal(v) {
+    v = String(v || '').trim();
+    return !!v && !/^[a-z][a-z0-9+.-]*:/i.test(v) && !/^(\/|#|\?)/.test(v);
+  }
+  function builtinOf(v) {
+    const m = /^(?:\.\/)?bilder\/([^/?#]+)$/.exec(String(v).trim());
+    return m && BUILTIN.some(function (b) { return b.file === 'bilder/' + m[1]; }) ? 'bilder/' + m[1] : null;
+  }
+  function find(v) {
+    if (!isLocal(v) || builtinOf(v)) return null;
+    let base = String(v).trim().split(/[?#]/)[0].split('/').pop();
+    try { base = decodeURIComponent(base); } catch (e) {}
+    if (urls[base]) return base;
+    const n = normName(base);
+    return urls[n] ? n : null;
+  }
+  // Ruft fn(wert) für jedes src/href/poster="…" und url(…) im Code auf; gibt fn etwas zurück, wird der Wert ersetzt.
+  const ATTR_RE = /(\b(?:src|href|poster)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))|(url\(\s*)(?:"([^"]*)"|'([^']*)'|([^)"']*))(\s*\))/gi;
+  function mapPaths(code, fn) {
+    return String(code).replace(ATTR_RE, function (all, a1, d, sq, uq, u1, ud, us, uu, u2) {
+      if (a1 !== undefined) {
+        const v = d !== undefined ? d : sq !== undefined ? sq : uq;
+        const r = fn(v); if (r == null) return all;
+        const q = d !== undefined ? '"' : sq !== undefined ? "'" : '"';
+        return a1 + q + r + q;
+      }
+      const v = ud !== undefined ? ud : us !== undefined ? us : uu;
+      const r = fn(v.trim()); if (r == null) return all;
+      return u1 + '"' + r + '"' + u2;
+    });
+  }
+  // Für die Vorschau: Pfade zu eigenen Bildern -> blob:URL (der Code selbst bleibt unverändert)
   function resolve(code) {
-    return String(code).replace(/meine-bilder\/([A-Za-z0-9._-]+)/g, function (m, n) { return urls[n] || m; });
+    return mapPaths(code, function (v) { const n = find(v); return n ? urls[n] : null; });
   }
   function toDataUrl(blob) {
     return new Promise(function (res) { const r = new FileReader(); r.onload = function () { res(r.result); }; r.readAsDataURL(blob); });
@@ -99,18 +138,18 @@
   // Für "Als Datei speichern": eigene Bilder direkt in die Datei einbetten, damit sie überall funktioniert
   async function inline(code) {
     await ready;
-    const names = {}; String(code).replace(/meine-bilder\/([A-Za-z0-9._-]+)/g, function (m, n) { names[n] = 1; return m; });
+    const names = {}; mapPaths(code, function (v) { const n = find(v); if (n) names[n] = 1; return null; });
     const map = {};
     for (const n of Object.keys(names)) {
       if (!db) break;
       const rec = await req(tx('readonly').get(n));
       if (rec) map[n] = await toDataUrl(rec.blob);
     }
-    return String(code).replace(/meine-bilder\/([A-Za-z0-9._-]+)/g, function (m, n) { return map[n] || m; });
+    return mapPaths(code, function (v) { const n = find(v); return n && map[n] ? map[n] : null; });
   }
   function altFromName(name) {
     return name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').replace(/\s\d+$/, '').trim() || 'Mein Bild';
   }
 
-  window.QuestImages = { ready: ready, getBlob: getBlob, add: add, remove: remove, list: list, url: url, resolve: resolve, inline: inline, BUILTIN: BUILTIN, altFromName: altFromName };
+  window.QuestImages = { find: find, isLocal: isLocal, builtinOf: builtinOf, mapPaths: mapPaths, normName: normName, ready: ready, getBlob: getBlob, add: add, remove: remove, list: list, url: url, resolve: resolve, inline: inline, BUILTIN: BUILTIN, altFromName: altFromName };
 })();
