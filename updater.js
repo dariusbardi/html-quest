@@ -5,7 +5,8 @@
 //   "version": "1.2.0", "date": "2026-12-10", "electron": "33.2.1",
 //   "notes": ["Neu: …", "Behoben: …"],
 //   "app":  { "url": "app-1.2.0.asar",           "sha256": "…", "size": 3000000 },   // nur die App (klein)
-//   "full": { "url": "HTML-Quest-1.2.0.zip",     "sha256": "…", "size": 115000000 }  // komplett (neue Electron-Version)
+//   "full": { "url": "HTML-Quest-1.2.0.zip",     "sha256": "…", "size": 115000000 }, // komplett, Windows
+//   "full_mac_arm64": { … }, "full_mac_x64": { … }                                        // komplett, Mac
 // }
 // Relative Adressen gelten relativ zu update.json.
 const { app, net, shell } = require('electron');
@@ -52,11 +53,12 @@ async function check() {
   const abs = (x) => (x ? new URL(x, r.url || UPDATE_URL).href : null);
   const newer = !!u.version && cmp(u.version, VERSION) > 0;
   const sameRuntime = !u.electron || String(u.electron).split('.')[0] === process.versions.electron.split('.')[0];
-  const kind = !newer ? null : (u.app && sameRuntime ? 'app' : (u.full ? 'full' : null));
+  const full = process.platform === 'darwin' ? u['full_mac_' + process.arch] : u.full;
+  const kind = !newer ? null : (u.app && sameRuntime ? 'app' : (full ? 'full' : null));
   latest = {
     version: u.version, date: u.date || '', notes: Array.isArray(u.notes) ? u.notes.slice(0, 30).map(String) : [], kind: kind,
     app: u.app ? Object.assign({}, u.app, { url: abs(u.app.url) }) : null,
-    full: u.full ? Object.assign({}, u.full, { url: abs(u.full.url) }) : null
+    full: full ? Object.assign({}, full, { url: abs(full.url) }) : null
   };
   saveSettings({ lastCheck: Date.now() });
   if (ready && ready.version !== latest.version) ready = null;
@@ -143,7 +145,7 @@ function installFull() {
   if (process.platform !== 'win32' || !app.isPackaged || !canWrite(target)) {
     // z. B. Programm liegt auf einem schreibgeschützten Laufwerk: ZIP zeigen, Nutzer entpackt selbst
     shell.showItemInFolder(ready.file);
-    return { manual: true, file: ready.file };
+    return { manual: true, file: ready.file, mac: process.platform === 'darwin' };
   }
   const ps1 = path.join(os.tmpdir(), 'html-quest-update.ps1');
   fs.writeFileSync(ps1, PS1, 'utf8');

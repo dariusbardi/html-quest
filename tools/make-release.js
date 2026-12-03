@@ -2,6 +2,7 @@
 //
 //   release/app-<v>.asar          nur die App (klein) – für normale Updates
 //   release/HTML-Quest-<v>.zip    das komplette Programm (Ordner HTML-Quest/)
+//   release/HTML-Quest-Mac-<arch>.zip  Mac-Version (falls dist/mac-arm64 bzw. dist/mac gebaut wurde)
 //   release/update.json           Versionsinfo + Prüfsummen, die die App beim Start abfragt
 //
 // "Was ist neu" kommt aus build/NEU.md (Abschnitt "## <version>").
@@ -39,6 +40,23 @@ const zip = path.join(OUT, 'HTML-Quest-' + V + '.zip');
 cp.execFileSync('zip', ['-qr', '-9', zip, 'HTML-Quest'], { cwd: path.dirname(stage) });
 fs.rmSync(path.join(OUT, '_stage'), { recursive: true, force: true });
 
+// 2b) Mac (Ordner mit HTML-Quest.app + Anleitung). zip -y behält die Symlinks im .app-Paket.
+const macs = {};
+for (const [arch, dir] of [['arm64', 'mac-arm64'], ['x64', 'mac']]) {
+  const appDir = path.join(ROOT, 'dist', dir, 'HTML-Quest.app');
+  if (!fs.existsSync(appDir)) continue;
+  const st = path.join(OUT, '_mac', 'HTML-Quest');
+  fs.rmSync(path.join(OUT, '_mac'), { recursive: true, force: true });
+  fs.mkdirSync(st, { recursive: true });
+  cp.execFileSync('cp', ['-a', appDir, st + '/']);
+  fs.copyFileSync(path.join(ROOT, 'build', 'LIES-MICH-MAC.txt'), path.join(st, 'LIES-MICH.txt'));
+  const z = path.join(OUT, 'HTML-Quest-Mac-' + arch + '-' + V + '.zip');
+  cp.execFileSync('zip', ['-qry', '-9', z, 'HTML-Quest'], { cwd: path.dirname(st) });
+  fs.rmSync(path.join(OUT, '_mac'), { recursive: true, force: true });
+  fs.copyFileSync(z, path.join(OUT, 'HTML-Quest-Mac-' + arch + '.zip'));
+  macs['full_mac_' + arch] = { url: path.basename(z), sha256: sha(z), size: fs.statSync(z).size };
+}
+
 // 3) update.json
 const info = {
   version: V,
@@ -48,6 +66,7 @@ const info = {
   app: { url: path.basename(asar), sha256: sha(asar), size: fs.statSync(asar).size },
   full: { url: path.basename(zip), sha256: sha(zip), size: fs.statSync(zip).size }
 };
+Object.assign(info, macs);
 fs.writeFileSync(path.join(OUT, 'update.json'), JSON.stringify(info, null, 2));
 // gleiche ZIP auch unter festem Namen – für einen festen Download-Link auf der Website
 fs.copyFileSync(zip, path.join(OUT, 'HTML-Quest.zip'));

@@ -165,6 +165,7 @@
   const desk = window.questApp;
   if (desk) {
     document.documentElement.classList.add('desktop');
+    if (desk.platform === 'darwin') document.documentElement.classList.add('mac');
     if (desk.nativeFrame) document.documentElement.classList.add('maximized'); // Windows 11 rundet selbst
     $('#winMin').onclick = function () { desk.minimize(); };
     $('#winMax').onclick = function () { desk.toggleMaximize(); };
@@ -1554,7 +1555,8 @@
         saveNow(); await flushProject();
         try {
           const r = await questUpdate.installFull();
-          if (r && r.manual) { updMsg('Der Programmordner ist schreibgeschützt. Die neue Version wurde im Explorer geöffnet: Entpacke sie und ersetze damit den alten HTML-Quest-Ordner.', 'bad'); setUpdButtons('OK', closeUpdModal); }
+          if (r && r.manual && r.mac) { updMsg('Die neue Version wurde im Finder geöffnet: Doppelklick auf die ZIP, dann HTML-Quest in den Programme-Ordner ziehen und die alte Version ersetzen.', 'ok'); setUpdButtons('OK', closeUpdModal); }
+          else if (r && r.manual) { updMsg('Der Programmordner ist schreibgeschützt. Die neue Version wurde im Explorer geöffnet: Entpacke sie und ersetze damit den alten HTML-Quest-Ordner.', 'bad'); setUpdButtons('OK', closeUpdModal); }
         } catch (e) { updMsg(e.message, 'bad'); }
       });
     }
@@ -1563,6 +1565,25 @@
     setTimeout(function () {
       questUpdate.info().then(function (i) { if (i.auto && i.configured) checkUpdates(false); }).catch(function () { /* */ });
     }, 4000);
+  }
+
+  // Mac: ⌘ statt „Strg“ in allen Texten der Oberfläche (nicht im Code-Editor)
+  if (document.documentElement.classList.contains('mac') || /Mac/.test(navigator.platform)) {
+    const fixKeys = function (root) {
+      if (!root || (root.closest && root.closest('.CodeMirror, iframe'))) return;
+      const w = document.createTreeWalker(root, 4);
+      const list = []; while (w.nextNode()) list.push(w.currentNode);
+      if (root.nodeType === 3) list.push(root);
+      list.forEach(function (n) {
+        if (n.nodeValue.indexOf('Strg') < 0) return;
+        const p = n.parentElement; if (p && p.closest('.CodeMirror')) return;
+        n.nodeValue = n.nodeValue.replace(/Strg\s*\+\s*/g, '⌘').replace(/\bStrg\b/g, '⌘');
+      });
+    };
+    fixKeys(document.body);
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1 || n.nodeType === 3) fixKeys(n.nodeType === 1 ? n : n.parentElement ? n : null); }); });
+    }).observe(document.body, { childList: true, subtree: true });
   }
 
   // Rahmen der App dürfen nie verrutschen (Browser scrollt sonst beim Fokussieren mancher Felder)

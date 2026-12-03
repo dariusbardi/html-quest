@@ -1,7 +1,7 @@
 // HTML-Quest – Start: lädt die neueste installierte Version.
 //
 // Updates liegen als "app-<version>.asar" im Ordner "updates" neben HTML-Quest.exe
-// (falls dort nicht schreibbar: %APPDATA%\HTML-Quest\updates). Neben jeder Datei
+// (falls dort nicht schreibbar: %APPDATA%\HTML-Quest\updates; Mac: ~/Library/Application Support/HTML-Quest/updates). Neben jeder Datei
 // führt status.json Buch: geprüft (Prüfsumme ok), Startversuche, kaputt.
 // Startet ein Update zweimal nicht richtig, wird es übersprungen – dann läuft
 // automatisch wieder die Version, die mit der .exe geliefert wurde.
@@ -18,7 +18,7 @@ function cmp(a, b) {
 function updateDirs() {
   const out = [];
   if (process.env.HQ_UPDATE_DIR) out.push(process.env.HQ_UPDATE_DIR);
-  if (app.isPackaged) out.push(path.join(path.dirname(process.execPath), 'updates'));
+  if (app.isPackaged && process.platform === 'win32') out.push(path.join(path.dirname(process.execPath), 'updates'));
   out.push(path.join(app.getPath('userData'), 'updates'));
   return out;
 }

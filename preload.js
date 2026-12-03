@@ -6,6 +6,7 @@ try { info = ipcRenderer.sendSync('win:info') || info; } catch (e) { /* */ }
 
 contextBridge.exposeInMainWorld('questApp', {
   nativeFrame: !!info.nativeFrame,
+  platform: info.platform || process.platform,
   minimize: () => ipcRenderer.send('win:min'),
   toggleMaximize: () => ipcRenderer.send('win:toggleMax'),
   close: () => ipcRenderer.send('win:close'),

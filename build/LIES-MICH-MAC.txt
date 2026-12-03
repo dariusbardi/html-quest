@@ -1,0 +1,38 @@
+HTML-QUEST FÜR MAC – HTML lernen von Level 1 bis 100
+====================================================
+
+WELCHE DATEI?
+  HTML-Quest-Mac-arm64.zip  ->  Macs mit Apple-Chip (M1, M2, M3, M4 …) – fast alle Macs ab 2021
+  HTML-Quest-Mac-x64.zip    ->  ältere Macs mit Intel-Prozessor
+  (Welcher Chip? Apfel-Menü oben links -> "Über diesen Mac" -> "Chip" oder "Prozessor")
+
+STARTEN
+  1. ZIP doppelklicken – es erscheint "HTML-Quest".
+  2. HTML-Quest in den Ordner "Programme" ziehen (geht auch ohne, z. B. vom Schreibtisch).
+  3. Beim ALLERERSTEN Start:
+       Rechtsklick (oder ctrl + Klick) auf HTML-Quest -> "Öffnen" -> nochmal "Öffnen".
+     Ab macOS 15 (Sequoia):
+       Doppelklick -> Meldung mit "Fertig" schließen -> Systemeinstellungen ->
+       "Datenschutz & Sicherheit" -> ganz unten bei HTML-Quest "Dennoch öffnen".
+  Danach startet HTML-Quest ganz normal mit Doppelklick.
+
+  Warum die Meldung? HTML-Quest ist nicht bei Apple registriert (das kostet 99 € im Jahr).
+  Das Programm ist trotzdem sicher – es sendet nichts ins Internet.
+
+  Falls macOS sagt, die App sei "beschädigt": Programm "Terminal" öffnen und eingeben:
+       xattr -cr /Applications/HTML-Quest.app
+  (Pfad anpassen, falls HTML-Quest woanders liegt), Enter, dann normal öffnen.
+
+WO LIEGEN MEINE SACHEN?
+  Projekte:   Dokumente/HTML-Quest/Projekte/<Name>/   (index.html, Bilder, style.css …)
+  Spielstand: Dokumente/HTML-Quest/spielstand.json
+  "Ordner öffnen" in der App zeigt den Projektordner im Finder.
+
+UPDATES
+  HTML-Quest sucht beim Start nach einer neuen Version. "Jetzt installieren" lädt sie
+  (meist ca. 2 MB) und "Jetzt neu starten" aktiviert sie. Projekte bleiben erhalten.
+
+TASTENKÜRZEL
+  ⌘ + Enter   Prüfen          F1 (bzw. fn + F1)   Befehle
+  ⌘ + /       Kommentar       ⌘ + Z               Rückgängig
+  ⌘ + S       Speichern / Exportieren

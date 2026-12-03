@@ -13,6 +13,7 @@ function isWin11() {
   return build >= 22000;
 }
 const NATIVE = process.env.HQ_TRANSPARENT ? false : (isWin11() || process.platform !== 'win32');
+const MAC = process.platform === 'darwin';
 
 let win = null;
 let fakeMax = false, normalBounds = null, resizeTimer = null;
@@ -26,10 +27,12 @@ function createWindow() {
   const height = Math.min(900, Math.round(wa.height * 0.92));
   win = new BrowserWindow({
     width, height, minWidth: 1000, minHeight: 640,
-    frame: false,
+    frame: MAC,                       // Mac: echtes Fenster, aber Titelleiste unsichtbar (Ampel-Knöpfe bleiben)
+    titleBarStyle: MAC ? 'hiddenInset' : 'default',
+    trafficLightPosition: MAC ? { x: 18, y: 17 } : undefined,
     transparent: !NATIVE,
     resizable: NATIVE,
-    backgroundColor: NATIVE ? '#0f1020' : '#00000000',
+    backgroundColor: NATIVE ? '#e8eae3' : '#00000000',
     hasShadow: true,
     roundedCorners: true,
     show: false,
@@ -42,7 +45,8 @@ function createWindow() {
       spellcheck: false
     }
   });
-  Menu.setApplicationMenu(null);
+  // Windows: kein Menü. Mac: kleines Standard-Menü, sonst gehen ⌘C/⌘V/⌘Q nicht.
+  Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]) : null);
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.once('ready-to-show', () => win.show());
   // Start hat geklappt -> dieses Update gilt als gut (siehe boot.js)
@@ -78,7 +82,7 @@ function toggleMax() {
   win.webContents.send('win:maximized', fakeMax);
 }
 
-ipcMain.on('win:info', (e) => { e.returnValue = { nativeFrame: NATIVE }; });
+ipcMain.on('win:info', (e) => { e.returnValue = { nativeFrame: NATIVE, platform: process.platform }; });
 ipcMain.on('win:min', () => win && win.minimize());
 ipcMain.on('win:toggleMax', toggleMax);
 ipcMain.on('win:close', () => win && win.close());

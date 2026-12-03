@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest      # Mac-Runner: kann die Mac-App signieren (ad-hoc) und Windows mitbauen
     steps:
       - uses: actions/checkout@v4
       - name: Version lesen
@@ -38,6 +38,7 @@ jobs:
           npm ci
           node tools/make-pwa.js --sw-only
           npx electron-builder --win dir --x64 --publish never
+          npx electron-builder --mac dir --arm64 --x64 --publish never
           node tools/make-release.js
       - name: Release anlegen
         if: steps.exists.outputs.yes != '1'
@@ -45,6 +46,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V="${{ steps.v.outputs.version }}"
-          node -e "const u=require('./release/update.json');console.log('HTML-Quest '+u.version+'\n\n'+u.notes.map(n=>'- '+n).join('\n')+'\n\n**Download:** HTML-Quest.zip herunterladen, entpacken, HTML-Quest.exe starten.')" > release/notes.md
+          node -e "const u=require('./release/update.json');console.log('HTML-Quest '+u.version+'\n\n'+u.notes.map(n=>'- '+n).join('\n')+'\n\n**Download:**\n- Windows: HTML-Quest.zip – entpacken, HTML-Quest.exe starten\n- Mac mit Apple-Chip: HTML-Quest-Mac-arm64.zip\n- Mac mit Intel: HTML-Quest-Mac-x64.zip\n\nBeim ersten Start auf dem Mac: Rechtsklick → Öffnen (siehe LIES-MICH.txt).')" > release/notes.md
           gh release create "v$V" release/update.json release/app-$V.asar release/HTML-Quest-$V.zip release/HTML-Quest.zip \
+            release/HTML-Quest-Mac-arm64-$V.zip release/HTML-Quest-Mac-x64-$V.zip release/HTML-Quest-Mac-arm64.zip release/HTML-Quest-Mac-x64.zip \
             --title "HTML-Quest $V" --notes-file release/notes.md --latest

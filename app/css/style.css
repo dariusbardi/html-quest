@@ -1203,3 +1203,8 @@ html:not(.desktop) .resize-grip, html.maximized .resize-grip { display: none; }
 .set-upd { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .set-upd label.auto { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-2); font-weight: 700; }
 .set-upd .switch { display: inline-block; }
+
+/* ---------- Mac: Ampel-Knöpfe links, keine Windows-Knöpfe ---------- */
+html.mac .win-controls { display: none; }
+html.mac .titlebar { padding-left: 88px; }
+html.mac .hub-logo { margin-top: 0; }
