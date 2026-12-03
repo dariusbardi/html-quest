@@ -1,7 +1,7 @@
 /* HTML-Quest – Service Worker (wird von tools/make-pwa.js erzeugt, nicht von Hand ändern)
  * Speichert die ganze App im Browser, damit sie auch ohne Internet startet.
  */
-const VERSION = '1dca52aafe';
+const VERSION = '092a5d85a6';
 const CACHE = 'html-quest-' + VERSION;
 const FILES = [
  "./",
