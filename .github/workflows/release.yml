@@ -1,0 +1,50 @@
+# Neue Windows-Version veröffentlichen:
+#   1. In package.json "version" erhöhen (z. B. 1.2.0) und in build/NEU.md einen Abschnitt "## 1.2.0" schreiben
+#   2. Pushen. Dieser Workflow baut HTML-Quest und legt ein GitHub-Release v1.2.0 an.
+#   3. Alle HTML-Quest-Apps finden das Update beim nächsten Start von selbst.
+name: Windows-Version veröffentlichen
+on:
+  push:
+    branches: [main]
+    paths: ['package.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version lesen
+        id: v
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Gibt es das Release schon?
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.v.outputs.version }}" >/dev/null 2>&1; then echo "yes=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.exists.outputs.yes != '1'
+        with:
+          node-version: 20
+          cache: npm
+      - name: Bauen
+        if: steps.exists.outputs.yes != '1'
+        run: |
+          npm ci
+          node tools/make-pwa.js --sw-only
+          npx electron-builder --win dir --x64 --publish never
+          node tools/make-release.js
+      - name: Release anlegen
+        if: steps.exists.outputs.yes != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          node -e "const u=require('./release/update.json');console.log('HTML-Quest '+u.version+'\n\n'+u.notes.map(n=>'- '+n).join('\n')+'\n\n**Download:** HTML-Quest.zip herunterladen, entpacken, HTML-Quest.exe starten.')" > release/notes.md
+          gh release create "v$V" release/update.json release/app-$V.asar release/HTML-Quest-$V.zip release/HTML-Quest.zip \
+            --title "HTML-Quest $V" --notes-file release/notes.md --latest

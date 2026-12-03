@@ -18,7 +18,8 @@ exports.default = async function (context) {
       FileDescription: 'HTML-Quest', ProductName: 'HTML-Quest', CompanyName: 'HTML-Quest',
       LegalCopyright: 'MIT', OriginalFilename: 'HTML-Quest.exe', InternalName: 'HTML-Quest'
     });
-    vi.setFileVersion(1, 0, 0, 0); vi.setProductVersion(1, 0, 0, 0);
+    const v = String(context.packager.appInfo.version).split('.').map(Number);
+    vi.setFileVersion(v[0] || 0, v[1] || 0, v[2] || 0, 0); vi.setProductVersion(v[0] || 0, v[1] || 0, v[2] || 0, 0);
     vi.outputToResourceEntries(r.entries);
   }
   r.outputResource(ntExe);

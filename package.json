@@ -1,22 +1,25 @@
 {
   "name": "html-quest",
   "productName": "HTML-Quest",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "HTML lernen von Level 1 bis 100",
-  "main": "main.js",
+  "main": "boot.js",
   "author": "HTML-Quest",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable zip --x64"
+    "dist": "electron-builder --win portable zip --x64",
+    "release": "electron-builder --win dir --x64 && node tools/make-release.js"
   },
   "build": {
     "appId": "de.schule.htmlquest",
     "productName": "HTML-Quest",
     "files": [
+      "boot.js",
       "main.js",
       "preload.js",
       "fsbridge.js",
+      "updater.js",
       "app/**/*"
     ],
     "directories": {
@@ -41,5 +44,8 @@
     "electron-builder": "^25.1.8",
     "resedit": "^3.1.1",
     "codemirror": "^5.65.21"
+  },
+  "htmlQuest": {
+    "updateUrl": "https://github.com/dariusbardi/html-quest/releases/latest/download/update.json"
   }
 }

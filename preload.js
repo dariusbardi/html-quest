@@ -26,3 +26,14 @@ contextBridge.exposeInMainWorld('questFS', {
   rename: call('rename'), openFolder: call('openFolder'), importFolder: call('importFolder'),
   loadState: call('loadState'), saveState: call('saveState')
 });
+
+// Updates (siehe updater.js)
+const ucall = (name) => (...args) => ipcRenderer.invoke('upd:' + name, ...args).then((r) => {
+  if (!r || !r.ok) throw new Error((r && r.error) || 'Update-Fehler');
+  return r.value;
+});
+contextBridge.exposeInMainWorld('questUpdate', {
+  info: ucall('info'), setAuto: ucall('setAuto'), check: ucall('check'), download: ucall('download'),
+  restart: ucall('restart'), installFull: ucall('installFull'),
+  onProgress: (cb) => ipcRenderer.on('upd:progress', (e, p) => cb(p))
+});

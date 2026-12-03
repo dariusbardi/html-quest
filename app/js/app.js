@@ -1252,7 +1252,7 @@
   $('#drawerClose').onclick = closeDrawer;
   $('#drawerBackdrop').onclick = function () { closeDrawer(); closeImgDrawer(); };
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { if ($('#fileModal').classList.contains('open')) closeFileModal(); else if ($('#saveModal').classList.contains('open')) closeSaveDialog(); else if (hubOpen) closeHub(); else if ($('#modal').classList.contains('open')) closeModal(); else if (drawerOpen) closeDrawer(); else if (imgDrawerOpen) closeImgDrawer(); }
+    if (e.key === 'Escape') { if ($('#updModal').classList.contains('open') && !$('#updLater').disabled) closeUpdModal(); else if ($('#fileModal').classList.contains('open')) closeFileModal(); else if ($('#saveModal').classList.contains('open')) closeSaveDialog(); else if (hubOpen) closeHub(); else if ($('#modal').classList.contains('open')) closeModal(); else if (drawerOpen) closeDrawer(); else if (imgDrawerOpen) closeImgDrawer(); }
     if (e.key === 'F1') { e.preventDefault(); openDrawer(); }
   });
 
@@ -1451,14 +1451,26 @@
       '<div class="setting"><div><b>Schriftgröße im Editor</b><span>Größer = besser lesbar am Beamer</span></div><select class="select" id="setFont">' +
       [13, 14.5, 16, 18, 20].map(function (s) { return '<option value="' + s + '"' + (S.settings.fontSize == s ? ' selected' : '') + '>' + s + ' px</option>'; }).join('') + '</select></div>' +
       '<div class="setting"><div><b>Spielstand sichern</b><span>Als Datei speichern – z. B. auf USB-Stick, um an einem anderen PC weiterzumachen</span></div><div style="display:flex;gap:8px"><button class="btn small" id="exportBtn">' + ic('download') + 'Speichern</button><button class="btn small" id="importBtn">' + ic('upload') + 'Laden</button><input type="file" id="importFile" accept=".json" hidden></div></div>' +
+      (window.questUpdate
+        ? '<div class="setting"><div><b>Updates</b><span id="updInfo">Version …</span></div><div class="set-upd"><label class="auto">automatisch suchen <span class="switch"><input type="checkbox" id="setUpdAuto"><i></i></span></label><button class="btn small" id="updCheckBtn">' + ic('refresh') + 'Jetzt suchen</button></div></div>'
+        : '<div class="setting"><div><b>Updates</b><span>Die Web-App aktualisiert sich automatisch, sobald eine neue Version online ist.</span></div></div>') +
       '<div class="setting"><div><b>Fortschritt zurücksetzen</b><span>Löscht alle Level, XP und Abzeichen</span></div><button class="btn small danger" id="resetAll">Zurücksetzen</button></div>' +
-      '</div><p style="color:var(--dim);font-size:12px;margin-top:26px">HTML-Quest 1.0 · Tastenkürzel: Strg+Enter = Prüfen · F1 = Befehle · Strg+/ = Kommentar · Strg+Z = Rückgängig</p>';
+      '</div><p style="color:var(--dim);font-size:12px;margin-top:26px"><span id="verLbl">HTML-Quest</span> · Tastenkürzel: Strg+Enter = Prüfen · F1 = Befehle · Strg+/ = Kommentar · Strg+Z = Rückgängig</p>';
 
     $('#avatar').onclick = function () { S.avatar = (S.avatar + 1) % AVATARS.length; save(); renderProfile(); };
     $('#nameInput').oninput = function (e) { S.name = e.target.value.trim(); save(); $('#avatar').textContent = initials(S.name); };
     $('#setLight').onchange = function (e) { S.settings.theme = e.target.checked ? 'light' : 'dark'; applyTheme(); save(); };
     $('#setUnlock').onchange = function (e) { S.settings.unlockAll = e.target.checked; save(); toast(e.target.checked ? 'Alle Level freigeschaltet' : 'Level wieder der Reihe nach'); };
     $('#setFont').onchange = function (e) { S.settings.fontSize = parseFloat(e.target.value); applyTheme(); save(); };
+    if (window.questUpdate) {
+      questUpdate.info().then(function (i) {
+        $('#verLbl').textContent = 'HTML-Quest ' + i.version;
+        $('#updInfo').textContent = 'Du hast Version ' + i.version + (i.lastCheck ? ' · zuletzt gesucht ' + relTime(i.lastCheck) : '') + (i.configured ? '' : ' · keine Update-Adresse eingestellt');
+        $('#setUpdAuto').checked = i.auto;
+      }).catch(function () { /* */ });
+      $('#setUpdAuto').onchange = function (e) { questUpdate.setAuto(e.target.checked); };
+      $('#updCheckBtn').onclick = function () { checkUpdates(true).then(function () { if (currentView === 'profile') renderProfile(); }); };
+    } else $('#verLbl').textContent = 'HTML-Quest (Web-App)';
     $('#exportBtn').onclick = function () { saveNow(); downloadFile('html-quest-spielstand.json', JSON.stringify(S, null, 1), 'application/json'); };
     $('#importBtn').onclick = function () { $('#importFile').click(); };
     $('#importFile').onchange = function (e) {
@@ -1480,6 +1492,77 @@
       const keep = S.settings; S = defaultState(); S.settings = keep; saveNow();
       currentLevel = null; renderHeader(); renderProfile(); toast('Fortschritt zurückgesetzt');
     };
+  }
+
+  // ---------- Updates (Windows-App) ----------
+  // Sucht beim Start nach einer neuen Version (updater.js). Kleine App-Updates (~3 MB)
+  // werden beim nächsten Start aktiv; Komplett-Updates entpackt ein Helfer nach dem Beenden.
+  let updState = null;
+  function mb(n) { return (n / 1048576).toFixed(n >= 10485760 ? 0 : 1).replace('.', ',') + ' MB'; }
+  async function checkUpdates(manual) {
+    if (!window.questUpdate) return;
+    let r;
+    try { r = await questUpdate.check(); }
+    catch (e) { if (manual) toast(e.message, 'bad', 5000); return; }
+    updState = r;
+    if (!r.available) { if (manual) toast('Alles aktuell – du hast die neueste Version (' + r.current + ')', 'ok', 3500); return; }
+    if (manual) openUpdModal();
+    else {
+      $('#updateText').textContent = 'HTML-Quest ' + r.version + ' ist da!';
+      $('#updateBtn').textContent = 'Was ist neu?';
+      $('#updateBtn').onclick = openUpdModal;
+      $('#updateBar').hidden = false;
+    }
+  }
+  $('#updateClose').onclick = function () { $('#updateBar').hidden = true; };
+  function setUpdButtons(go, goFn, later) {
+    $('#updGo').textContent = go; $('#updGo').disabled = !goFn; $('#updGo').onclick = goFn;
+    $('#updLater').textContent = later || 'Später'; $('#updLater').disabled = false;
+  }
+  function updMsg(t, kind) { const m = $('#updMsg'); m.textContent = t || ''; m.className = 'upd-msg' + (kind ? ' ' + kind : ''); }
+  function openUpdModal() {
+    const r = updState; if (!r) return;
+    $('#updateBar').hidden = true;
+    $('#updTitle').textContent = 'HTML-Quest ' + r.version;
+    $('#updSub').textContent = 'Du hast Version ' + r.current + (r.date ? ' · erschienen am ' + new Date(r.date).toLocaleDateString('de-DE') : '') + ' · ' +
+      (r.kind === 'app' ? 'Download: ' + mb(r.size || 0) : 'Komplett-Update: ' + mb(r.size || 0));
+    $('#updNotes').innerHTML = (r.notes.length ? r.notes : ['Verbesserungen und Fehlerbehebungen']).map(function (n) { return '<li>' + escapeHtml(n) + '</li>'; }).join('');
+    $('#updProg').hidden = true; $('#updBar').style.width = '0';
+    updMsg(r.kind === 'app' ? 'Deine Projekte und dein Spielstand bleiben natürlich erhalten.' : 'Das Programm selbst wird erneuert. Danach startet HTML-Quest von allein neu. Projekte und Spielstand bleiben erhalten.');
+    setUpdButtons('Jetzt installieren', installUpdate);
+    $('#updModal').classList.add('open');
+  }
+  function closeUpdModal() { $('#updModal').classList.remove('open'); }
+  $('#updLater').onclick = closeUpdModal;
+  if (window.questUpdate) questUpdate.onProgress(function (p) {
+    const pct = p.total ? Math.min(100, Math.round(p.got / p.total * 100)) : 0;
+    $('#updBar').style.width = pct + '%';
+    $('#updProgTxt').textContent = mb(p.got) + (p.total ? ' von ' + mb(p.total) + ' · ' + pct + ' %' : '');
+  });
+  async function installUpdate() {
+    $('#updProg').hidden = false; updMsg('Wird heruntergeladen …');
+    $('#updGo').disabled = true; $('#updLater').disabled = true;
+    let d;
+    try { d = await questUpdate.download(); }
+    catch (e) { updMsg(e.message, 'bad'); setUpdButtons('Nochmal versuchen', installUpdate); return; }
+    if (d.kind === 'app') {
+      updMsg('Fertig! Die neue Version ist geprüft und installiert. Sie startet beim nächsten Öffnen – oder jetzt sofort:', 'ok');
+      setUpdButtons('Jetzt neu starten', async function () { saveNow(); await flushProject(); questUpdate.restart(); }, 'Beim nächsten Start');
+    } else {
+      updMsg('Fertig geladen. Beim Klick wird HTML-Quest beendet, aktualisiert und startet nach etwa einer Minute von selbst neu.', 'ok');
+      setUpdButtons('Installieren & neu starten', async function () {
+        saveNow(); await flushProject();
+        try {
+          const r = await questUpdate.installFull();
+          if (r && r.manual) { updMsg('Der Programmordner ist schreibgeschützt. Die neue Version wurde im Explorer geöffnet: Entpacke sie und ersetze damit den alten HTML-Quest-Ordner.', 'bad'); setUpdButtons('OK', closeUpdModal); }
+        } catch (e) { updMsg(e.message, 'bad'); }
+      });
+    }
+  }
+  if (window.questUpdate) {
+    setTimeout(function () {
+      questUpdate.info().then(function (i) { if (i.auto && i.configured) checkUpdates(false); }).catch(function () { /* */ });
+    }, 4000);
   }
 
   // Rahmen der App dürfen nie verrutschen (Browser scrollt sonst beim Fokussieren mancher Felder)

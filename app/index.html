@@ -242,7 +242,18 @@
     <!-- Speichern-Dialog -->
     <div class="hub-overlay" id="hubOverlay" hidden><div class="hub-scroll"><div class="hub" id="hubStart"></div></div></div>
 
-    <div class="update-bar" id="updateBar" hidden><span>Es gibt eine neue Version von HTML-Quest.</span><button class="btn primary small" id="updateBtn" type="button">Neu laden</button></div>
+    <div class="update-bar" id="updateBar" hidden><span id="updateText">Es gibt eine neue Version von HTML-Quest.</span><button class="btn primary small" id="updateBtn" type="button">Neu laden</button><button class="update-x" id="updateClose" type="button" aria-label="Schließen" title="Später"><span class="ic" data-ic="close"></span></button></div>
+
+    <div class="modal-backdrop" id="updModal">
+      <div class="modal save-modal upd-modal" role="dialog" aria-modal="true" aria-labelledby="updTitle">
+        <div class="upd-head"><span class="upd-ic"><span class="ic" data-ic="download"></span></span><div><h2 id="updTitle">Update</h2><p class="save-sub" id="updSub"></p></div></div>
+        <h4 class="upd-new">Was ist neu?</h4>
+        <ul class="upd-notes" id="updNotes"></ul>
+        <div class="upd-prog" id="updProg" hidden><div class="upd-bar"><i id="updBar"></i></div><span id="updProgTxt"></span></div>
+        <p class="upd-msg" id="updMsg"></p>
+        <div class="modal-actions"><button class="btn ghost" id="updLater" type="button">Später</button><button class="btn primary" id="updGo" type="button">Jetzt installieren</button></div>
+      </div>
+    </div>
 
     <div class="modal-backdrop" id="fileModal">
       <div class="modal save-modal" role="dialog" aria-modal="true" aria-labelledby="fileTitle">

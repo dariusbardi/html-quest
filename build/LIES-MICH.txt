@@ -52,6 +52,14 @@ WAS DRIN IST
     Bilder aus dem Internet (Bildadresse) brauchen beim Anschauen Internet.
   - Erfolge: XP, Sterne, Ränge und Abzeichen.
 
+UPDATES
+  HTML-Quest sucht beim Start automatisch nach einer neuen Version (braucht Internet).
+  Gibt es eine, erscheint unten "HTML-Quest x.y ist da!" -> "Was ist neu?" ->
+  "Jetzt installieren". Meist sind das nur ca. 3 MB; die neue Version startet nach
+  "Jetzt neu starten". Projekte und Spielstand bleiben erhalten.
+  Klappt eine neue Version nicht, startet automatisch wieder die alte.
+  Manuell: Erfolge -> Einstellungen -> Updates -> "Jetzt suchen".
+
 FÜR LEHRKRÄFTE
   - Erfolge -> Einstellungen -> "Alle Level freischalten": Level in beliebiger Reihenfolge.
   - Erfolge -> Einstellungen -> Schriftgröße: größer für den Beamer.

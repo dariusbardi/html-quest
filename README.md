@@ -29,6 +29,12 @@ Tastenkürzel: **Strg+Enter** = Prüfen · **F1** = Befehle · **Strg+/** = Komm
 
 Für Lehrkräfte: Unter *Erfolge → Einstellungen* kann man **alle Level freischalten** und die Schrift für den Beamer vergrößern.
 
+## Updates (Windows-App)
+- Die App fragt beim Start `update.json` vom neuesten GitHub-Release ab (Adresse: `htmlQuest.updateUrl` in `package.json`).
+- **App-Update** (~3 MB): neue `app-x.y.z.asar` landet in `updates/` neben der .exe (sonst `%APPDATA%\HTML-Quest\updates`). Die SHA-256-Prüfsumme wird geprüft, `boot.js` startet beim nächsten Mal die neueste Version. Startet sie zweimal nicht, wird automatisch die eingebaute Version benutzt.
+- **Komplett-Update** (neue Electron-Version): ZIP wird geladen, nach dem Beenden per PowerShell über den Programmordner entpackt, dann startet die App neu.
+- **Neue Version veröffentlichen:** `version` in `package.json` erhöhen, in `build/NEU.md` einen Abschnitt `## x.y.z` mit Stichpunkten schreiben, pushen. Der Workflow `.github/workflows/release.yml` baut alles (`tools/make-release.js`) und legt das Release an.
+
 ## Selbst bauen (für Entwickler)
 ```bash
 npm install

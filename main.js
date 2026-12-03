@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, screen, shell, Menu, dialog } = require('el
 const path = require('path');
 const os = require('os');
 const fsx = require('./fsbridge');
+const updater = require('./updater');
 
 // Windows 11 rundet rahmenlose Fenster selbst (inkl. Einrasten & Schatten).
 // Unter Windows 10 nutzen wir ein transparentes Fenster und runden per CSS.
@@ -44,6 +45,8 @@ function createWindow() {
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.once('ready-to-show', () => win.show());
+  // Start hat geklappt -> dieses Update gilt als gut (siehe boot.js)
+  win.webContents.once('did-finish-load', () => { if (global.hqBoot) global.hqBoot.started(); });
 
   // Links aus der Vorschau im normalen Browser öffnen
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -93,5 +96,5 @@ ipcMain.on('win:resizeStart', () => {
 });
 ipcMain.on('win:resizeStop', () => { clearInterval(resizeTimer); resizeTimer = null; });
 
-app.whenReady().then(() => { fsx.register(ipcMain, { app, dialog, shell, getWin: () => win }); createWindow(); });
+app.whenReady().then(() => { fsx.register(ipcMain, { app, dialog, shell, getWin: () => win }); updater.register(ipcMain); createWindow(); });
 app.on('window-all-closed', () => app.quit());
