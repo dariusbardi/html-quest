@@ -1142,7 +1142,11 @@
       h += '<p class="hub-where">' + ic(QuestFS.kind === 'browser' ? 'globe' : 'folder') + '<span>' +
         (QuestFS.kind === 'browser' ? 'Deine Projekte liegen <b>im Speicher dieses Browsers</b>. Sichere wichtige Projekte mit „Exportieren“ als ZIP.' : 'Gespeichert in <b>' + escapeHtml(QuestFS.label()) + '</b>') + '</span>' +
         (QuestFS.has('chooseRoot') && QuestFS.backend.canChooseRoot ? '<button class="mini-btn" id="hubChoose" type="button">Ändern</button>' : '') +
-        (QuestFS.kind === 'browser' && QuestFS.canFolder ? '<button class="mini-btn" id="hubUseFolder" type="button">Echten Ordner benutzen</button>' : '') + '</p>';
+        (QuestFS.kind === 'browser' && QuestFS.canFolder ? '<button class="mini-btn" id="hubUseFolder" type="button">Echten Ordner benutzen</button>' : '') + '</p>' +
+        (window.questApp ? '' : '<p class="hub-where">' + ic('download') + '<span>Lieber als Programm? Download für ' +
+          '<a href="https://github.com/dariusbardi/html-quest/releases/latest/download/HTML-Quest.zip" target="_blank" rel="noopener">Windows</a> · ' +
+          '<a href="https://github.com/dariusbardi/html-quest/releases/latest/download/HTML-Quest-Mac-arm64.zip" target="_blank" rel="noopener">Mac (Apple-Chip)</a> · ' +
+          '<a href="https://github.com/dariusbardi/html-quest/releases/latest/download/HTML-Quest-Mac-x64.zip" target="_blank" rel="noopener">Mac (Intel)</a></span></p>');
     }
     host.innerHTML = h;
 

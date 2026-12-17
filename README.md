@@ -1,6 +1,17 @@
 # HTML-Quest 🚀
 
-HTML lernen von **Level 1 bis 100**, als fertiges Windows-Programm ohne Installation.
+HTML lernen von **Level 1 bis 100**: im Browser, als Windows-Programm oder als Mac-App, ohne Installation.
+
+## Loslegen
+| | |
+|---|---|
+| 🌐 **Im Browser / als Web-App** | **https://dariusbardi.github.io/html-quest/** (auf PC, iPad und Handy installierbar, läuft offline) |
+| 🪟 **Windows** | [HTML-Quest.zip](https://github.com/dariusbardi/html-quest/releases/latest/download/HTML-Quest.zip): entpacken, `HTML-Quest.exe` starten |
+| 🍎 **Mac mit Apple-Chip (M1–M4)** | [HTML-Quest-Mac-arm64.zip](https://github.com/dariusbardi/html-quest/releases/latest/download/HTML-Quest-Mac-arm64.zip) |
+| 🍎 **Mac mit Intel** | [HTML-Quest-Mac-x64.zip](https://github.com/dariusbardi/html-quest/releases/latest/download/HTML-Quest-Mac-x64.zip) |
+
+Beim ersten Start auf dem Mac: Rechtsklick auf HTML-Quest → **Öffnen** (Details in der LIES-MICH.txt in der ZIP).
+Die Programme suchen beim Start selbst nach Updates.
 
 ## Starten
 - **`HTML-Quest.zip`** entpacken, im Ordner `HTML-Quest` doppelt auf **`HTML-Quest.exe`** klicken. Läuft auch vom USB-Stick.
