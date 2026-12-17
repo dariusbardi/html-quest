@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>HTML-Quest</title>
+  <meta name="description" content="HTML lernen in 100 Leveln: links Code, rechts sofort die fertige Website. Für den Informatik-Unterricht.">
+  <meta name="theme-color" content="#e8eae3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171e1b" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="HTML-Quest">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="img/app-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/pwa/apple-touch-icon.png">
+  <link rel="stylesheet" href="vendor/codemirror/codemirror.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- ===== Titelleiste ===== -->
+    <header class="titlebar" id="titlebar">
+      <div class="tb-left">
+        <img src="img/logo.svg" alt="HTML-Quest" class="tb-logo" draggable="false">
+      </div>
+      <button class="tb-center" id="tbRank" type="button" title="Dein Rang – zu deinen Erfolgen">
+        <span class="rank-badge" id="rankBadge">1</span>
+        <span class="rank-info">
+          <span class="rank-title" id="rankTitle">Neuling</span>
+          <span class="xpbar"><span class="xpbar-fill" id="xpFill"></span></span>
+        </span>
+        <span class="xp-label" id="xpLabel">0 XP</span>
+      </button>
+      <div class="tb-right">
+        <button class="tb-btn install-btn" id="installBtn" type="button" title="HTML-Quest als App installieren" hidden><span class="ic" data-ic="download"></span><span class="install-lbl">Installieren</span></button>
+        <button class="tb-btn" id="themeBtn" type="button" title="Hell/Dunkel umschalten" aria-label="Hell oder dunkel umschalten">
+          <span class="ic theme-to-dark" data-ic="moon"></span>
+          <span class="ic theme-to-light" data-ic="sun"></span>
+        </button>
+        <div class="win-controls" id="winControls">
+          <button class="win-btn" id="winMin" type="button" aria-label="Minimieren"><span class="ic" data-ic="minimize"></span></button>
+          <button class="win-btn" id="winMax" type="button" aria-label="Maximieren"><span class="ic win-max" data-ic="maximize"></span><span class="ic win-restore" data-ic="restore"></span></button>
+          <button class="win-btn close" id="winClose" type="button" aria-label="Schließen"><span class="ic" data-ic="close"></span></button>
+        </div>
+      </div>
+    </header>
+
+    <div class="body">
+      <!-- ===== Seitenleiste (Registerkarten) ===== -->
+      <nav class="sidebar" aria-label="Hauptmenü">
+        <button class="nav-btn active" data-view="map" type="button" title="Lernpfad">
+          <span class="ic" data-ic="map"></span><span class="nav-lbl">Lernpfad</span>
+        </button>
+        <button class="nav-btn" data-view="level" id="navLevel" type="button" title="Aktuelles Level">
+          <span class="ic" data-ic="code"></span><span class="nav-lbl">Level</span>
+        </button>
+        <button class="nav-btn" data-view="play" type="button" title="Deine Projekte">
+          <span class="ic" data-ic="folder"></span><span class="nav-lbl">Projekte</span>
+        </button>
+        <button class="nav-btn" data-view="ref" type="button" title="Befehle">
+          <span class="ic" data-ic="book"></span><span class="nav-lbl">Befehle</span>
+        </button>
+        <button class="nav-btn" data-view="profile" type="button" title="Erfolge">
+          <span class="ic" data-ic="trophy"></span><span class="nav-lbl">Erfolge</span>
+        </button>
+        <div class="sidebar-spacer"></div>
+        <div class="streak" id="streak" title="Geschaffte Level">
+          <span class="streak-num" id="doneCount">0</span>
+          <span class="streak-lbl">von 100</span>
+        </div>
+      </nav>
+
+      <!-- ===== Hauptbereich ===== -->
+      <main class="main">
+
+        <!-- Lernpfad -->
+        <section class="view view-map active" id="view-map">
+          <div class="map-hero">
+            <div class="hero-text">
+              <p class="eyebrow" id="heroEyebrow">Willkommen!</p>
+              <h1 id="heroTitle">Von 0 auf HTML-Profi</h1>
+              <p class="hero-sub">100 Level in 10 Welten. Jedes Level: kurz lesen, Code schreiben, rechts sofort sehen, was passiert.</p>
+            </div>
+            <div class="hero-actions">
+              <div class="hero-progress">
+                <div class="ring" id="heroRing"><span id="heroPct">0%</span></div>
+                <span class="ring-lbl">geschafft</span>
+              </div>
+              <button class="btn primary big" id="continueBtn" type="button"><span class="ic" data-ic="play"></span><span>Weiterlernen</span></button>
+            </div>
+          </div>
+          <div id="worlds" class="worlds"></div>
+        </section>
+
+        <!-- Level -->
+        <section class="view view-level" id="view-level" data-mtab="task">
+          <div class="mtabs" role="tablist" aria-label="Ansicht">
+            <button class="mtab" type="button" data-mtab="task"><span class="ic" data-ic="target"></span>Aufgabe<i class="mtab-dot" id="mtabDot" hidden></i></button>
+            <button class="mtab" type="button" data-mtab="code"><span class="ic" data-ic="code"></span>Code</button>
+            <button class="mtab" type="button" data-mtab="preview"><span class="ic" data-ic="eye"></span>Vorschau</button>
+          </div>
+          <div class="level-layout" id="levelLayout">
+            <aside class="lesson" id="lesson">
+              <div class="lesson-scroll">
+                <div class="lesson-meta">
+                  <span class="chip" id="lvWorld">Welt 1</span>
+                  <span class="chip type" id="lvType">Lernen</span>
+                  <span class="chip xp" id="lvXp">+10 XP</span>
+                </div>
+                <h2 class="lesson-title" id="lvTitle">Level</h2>
+                <div class="lesson-intro" id="lvIntro"></div>
+                <div class="example" id="lvExampleWrap">
+                  <div class="example-head"><span>Beispiel</span><button class="mini-btn" id="copyExample" type="button"><span class="ic" data-ic="copy"></span>Kopieren</button></div>
+                  <pre class="code-block" id="lvExample"></pre>
+                </div>
+                <div class="funfact" id="lvFunfact"></div>
+                <div class="task">
+                  <div class="task-head"><span class="ic" data-ic="target"></span>Deine Aufgabe</div>
+                  <div id="lvTask"></div>
+                </div>
+                <div class="checklist-wrap">
+                  <div class="checklist-head"><span class="ic" data-ic="list-check"></span>Checkliste</div>
+                  <ul class="checklist" id="lvChecks"></ul>
+                </div>
+                <div class="hints" id="lvHints"></div>
+              </div>
+              <div class="lesson-foot">
+                <button class="btn ghost" id="hintBtn" type="button"><span class="ic" data-ic="bulb"></span><span>Tipp</span></button>
+                <button class="btn ghost" id="solutionBtn" type="button"><span class="ic" data-ic="key"></span><span>Lösung</span></button>
+                <button class="btn ghost" id="imgDrawerBtn" type="button"><span class="ic" data-ic="image"></span><span>Bilder</span></button>
+                <button class="btn ghost" id="refDrawerBtn" type="button"><span class="ic" data-ic="book"></span><span>Befehle</span></button>
+              </div>
+            </aside>
+
+            <div class="workspace">
+              <div class="pane editor-pane">
+                <div class="pane-head">
+                  <div class="pane-title"><span class="ic" data-ic="code"></span><span class="fname">index.html</span></div>
+                  <div class="pane-actions">
+                    <button class="icon-btn" id="prevLevel" type="button" title="Vorheriges Level" aria-label="Vorheriges Level"><span class="ic" data-ic="chevron-left"></span></button>
+                    <span class="lvl-num" id="lvNum">1</span>
+                    <button class="icon-btn" id="nextLevel" type="button" title="Nächstes Level" aria-label="Nächstes Level"><span class="ic" data-ic="chevron-right"></span></button>
+                    <button class="btn ghost small" id="levelSave" type="button" title="Diese Website speichern"><span class="ic" data-ic="save"></span><span class="btn-lbl">Speichern</span></button>
+                    <button class="btn ghost small" id="resetBtn" type="button" title="Code zurücksetzen"><span class="ic" data-ic="reset"></span>Zurücksetzen</button>
+                  </div>
+                </div>
+                <div class="editor-host" id="levelEditor"></div>
+                <div class="pane-foot">
+                  <span class="kbd-hint"><kbd>Strg</kbd> + <kbd>Enter</kbd> prüft deinen Code</span>
+                  <button class="btn primary check-btn" id="checkBtn" type="button"><span class="ic" data-ic="check"></span>Prüfen</button>
+                </div>
+              </div>
+              <div class="splitter" id="levelSplitter" title="Ziehen zum Verändern der Größe"></div>
+              <div class="pane preview-pane">
+                <div class="pane-head">
+                  <div class="pane-title">
+                    <div class="urlbar"><span class="ic" data-ic="globe"></span>meine-seite.html</div>
+                  </div>
+                  <div class="pane-actions"><span class="live"><i></i>Live</span></div>
+                </div>
+                <iframe class="preview" id="levelPreview" title="Vorschau deiner Website" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"></iframe>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Projekte (echte Website-Ordner) -->
+        <section class="view view-play" id="view-play">
+          <div class="proj-hub-host" id="projHubHost"></div>
+          <div class="proj-open" id="projOpen" data-mtab="code">
+            <div class="play-head">
+              <div class="proj-title">
+                <button class="icon-btn" id="projBack" type="button" title="Alle Projekte" aria-label="Alle Projekte"><span class="ic" data-ic="chevron-left"></span></button>
+                <div class="proj-title-text">
+                  <h2 id="projName" title="Klicken zum Umbenennen">Projekt</h2>
+                  <p class="proj-meta"><span class="ic" data-ic="folder"></span><span id="projPath"></span><span class="save-state" id="saveState"></span></p>
+                </div>
+              </div>
+              <div class="play-actions">
+                <button class="btn ghost" id="playImg" type="button"><span class="ic" data-ic="image"></span>Bilder</button>
+                <button class="btn ghost" id="playRef" type="button"><span class="ic" data-ic="book"></span>Befehle</button>
+                <button class="btn ghost" id="projFolder" type="button" title="Projektordner im Explorer öffnen"><span class="ic" data-ic="folder"></span>Ordner öffnen</button>
+                <button class="btn primary" id="playSave" type="button" title="Als ZIP oder einzelne HTML-Datei herunterladen, z. B. zum Abgeben"><span class="ic" data-ic="download"></span>Exportieren</button>
+              </div>
+            </div>
+            <div class="mtabs" role="tablist" aria-label="Ansicht">
+              <button class="mtab" type="button" data-mtab="code"><span class="ic" data-ic="code"></span>Code</button>
+              <button class="mtab" type="button" data-mtab="preview"><span class="ic" data-ic="eye"></span>Vorschau</button>
+            </div>
+            <div class="workspace play-ws">
+              <div class="pane editor-pane">
+                <div class="pane-head">
+                  <div class="pane-title"><span class="ic" data-ic="file"></span><select class="file-select" id="fileSelect" aria-label="Datei wählen"></select></div>
+                  <div class="pane-actions"><button class="btn ghost small" id="newFileBtn" type="button" title="Neue Seite oder CSS-Datei anlegen"><span class="ic" data-ic="plus"></span><span class="btn-lbl">Neue Datei</span></button></div>
+                </div>
+                <div class="editor-host" id="playEditor"></div>
+              </div>
+              <div class="splitter" id="playSplitter"></div>
+              <div class="pane preview-pane">
+                <div class="pane-head"><div class="pane-title"><div class="urlbar"><span class="ic" data-ic="globe"></span><span id="playUrl">index.html</span></div></div><div class="pane-actions"><span class="live"><i></i>Live</span></div></div>
+                <iframe class="preview" id="playPreview" title="Vorschau deines Projekts" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"></iframe>
+              </div>
+            </div>
+          </div>
+          <input type="file" id="playFile" accept=".zip,.html,.htm" hidden>
+          <input type="file" id="playDir" webkitdirectory multiple hidden>
+        </section>
+
+        <!-- Befehle -->
+        <section class="view view-ref" id="view-ref">
+          <div class="ref-page" id="refPage"></div>
+        </section>
+
+        <!-- Erfolge -->
+        <section class="view view-profile" id="view-profile">
+          <div class="profile" id="profile"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Befehle-Schublade im Level -->
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <aside class="drawer" id="drawer" aria-label="Befehle">
+      <div class="drawer-head">
+        <h3><span class="ic" data-ic="book"></span>Befehle</h3>
+        <button class="icon-btn" id="drawerClose" type="button" aria-label="Schließen"><span class="ic" data-ic="close"></span></button>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </aside>
+
+    <!-- Bilder-Schublade: eigene Bilder, mitgelieferte Bilder/GIFs, Bilder aus dem Internet -->
+    <aside class="drawer" id="imgDrawer" aria-label="Bilder">
+      <div class="drawer-head">
+        <h3><span class="ic" data-ic="image"></span>Bilder &amp; GIFs</h3>
+        <button class="icon-btn" id="imgDrawerClose" type="button" aria-label="Schließen"><span class="ic" data-ic="close"></span></button>
+      </div>
+      <div class="drawer-body" id="imgDrawerBody"></div>
+    </aside>
+
+    <!-- Erfolgs-Fenster -->
+    <!-- Speichern-Dialog -->
+    <div class="hub-overlay" id="hubOverlay" hidden><div class="hub-scroll"><div class="hub" id="hubStart"></div></div></div>
+
+    <div class="update-bar" id="updateBar" hidden><span id="updateText">Es gibt eine neue Version von HTML-Quest.</span><button class="btn primary small" id="updateBtn" type="button">Neu laden</button><button class="update-x" id="updateClose" type="button" aria-label="Schließen" title="Später"><span class="ic" data-ic="close"></span></button></div>
+
+    <div class="modal-backdrop" id="updModal">
+      <div class="modal save-modal upd-modal" role="dialog" aria-modal="true" aria-labelledby="updTitle">
+        <div class="upd-head"><span class="upd-ic"><span class="ic" data-ic="download"></span></span><div><h2 id="updTitle">Update</h2><p class="save-sub" id="updSub"></p></div></div>
+        <h4 class="upd-new">Was ist neu?</h4>
+        <ul class="upd-notes" id="updNotes"></ul>
+        <div class="upd-prog" id="updProg" hidden><div class="upd-bar"><i id="updBar"></i></div><span id="updProgTxt"></span></div>
+        <p class="upd-msg" id="updMsg"></p>
+        <div class="modal-actions"><button class="btn ghost" id="updLater" type="button">Später</button><button class="btn primary" id="updGo" type="button">Jetzt installieren</button></div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="fileModal">
+      <div class="modal save-modal" role="dialog" aria-modal="true" aria-labelledby="fileTitle">
+        <h2 id="fileTitle">Neue Datei</h2>
+        <p>Was möchtest du anlegen?</p>
+        <div class="save-opts">
+          <button class="save-opt" id="newPage" type="button"><span class="ic" data-ic="file"></span><span class="save-opt-text"><b>Neue Seite (.html)</b><small>Eine weitere Seite deiner Website, z. B. <code>ueber-mich.html</code>. Verlinken mit <code>&lt;a href="ueber-mich.html"&gt;</code>.</small></span></button>
+          <button class="save-opt" id="newCss" type="button"><span class="ic" data-ic="cat-css"></span><span class="save-opt-text"><b>CSS-Datei (style.css)</b><small>Das Aussehen für alle Seiten an einer Stelle. Einbinden mit <code>&lt;link rel="stylesheet" href="style.css"&gt;</code>.</small></span></button>
+        </div>
+        <div class="modal-actions"><button class="btn ghost" id="fileCancel" type="button">Abbrechen</button></div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="saveModal">
+      <div class="modal save-modal" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
+        <h2 id="saveTitle">Website exportieren</h2>
+        <p class="save-sub">Deine Arbeit ist schon automatisch gespeichert. Hier lädst du eine Kopie herunter, z. B. zum Abgeben.</p>
+        <div class="save-opts">
+          <button class="save-opt" id="saveAsHtml" type="button">
+            <span class="ic" data-ic="download"></span>
+            <span class="save-opt-text"><b>Als HTML-Datei</b><small>Eine einzige Datei (<code>.html</code>). Bilder aus der App werden eingebaut. Per Doppelklick im Browser öffnen, verschicken, abgeben.</small></span>
+          </button>
+          <button class="save-opt" id="saveAsZip" type="button">
+            <span class="ic" data-ic="folder"></span>
+            <span class="save-opt-text"><b>Als Projekt-Ordner (ZIP)</b><small><code>index.html</code> + alle Bilder genau da, wo dein Code sie sucht (z. B. <code>katze.png</code> direkt daneben) – wie eine echte Website. Kann später hier wieder geöffnet werden.</small></span>
+          </button>
+        </div>
+        <div class="modal-actions"><button class="btn ghost" id="saveCancel" type="button">Abbrechen</button></div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="modal">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-emoji" id="modalEmoji"><span class="ic" data-ic="party"></span></div>
+        <h2 id="modalTitle">Level geschafft!</h2>
+        <div class="stars" id="modalStars"></div>
+        <p id="modalText"></p>
+        <div class="modal-xp" id="modalXp">+10 XP</div>
+        <div class="modal-badges" id="modalBadges"></div>
+        <div class="modal-actions">
+          <button class="btn ghost" id="modalStay" type="button">Hierbleiben</button>
+          <button class="btn primary" id="modalNext" type="button">Nächstes Level<span class="ic" data-ic="chevron-right"></span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast-stack" id="toasts" role="status" aria-live="polite"></div>
+    <canvas id="confetti" class="confetti"></canvas>
+    <div class="resize-grip" id="resizeGrip" title="Größe ändern"></div>
+  </div>
+
+  <script src="vendor/codemirror/codemirror.js"></script>
+  <script src="vendor/codemirror/xml.js"></script>
+  <script src="vendor/codemirror/css.js"></script>
+  <script src="vendor/codemirror/javascript.js"></script>
+  <script src="vendor/codemirror/htmlmixed.js"></script>
+  <script src="vendor/codemirror/xml-fold.js"></script>
+  <script src="vendor/codemirror/closetag.js"></script>
+  <script src="vendor/codemirror/matchtags.js"></script>
+  <script src="vendor/codemirror/closebrackets.js"></script>
+  <script src="vendor/codemirror/active-line.js"></script>
+  <script src="vendor/codemirror/comment.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/images.js"></script>
+  <script src="js/bilder-data.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/projectfs.js"></script>
+  <script src="js/checker.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="levels/levels-01.js"></script>
+  <script src="levels/levels-02.js"></script>
+  <script src="levels/levels-03.js"></script>
+  <script src="levels/levels-04.js"></script>
+  <script src="levels/levels-05.js"></script>
+  <script src="levels/levels-06.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
